@@ -1,0 +1,51 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: scopesignal-backend
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+    spec:
+      containerConcurrency: 80
+      containers:
+      - image: REGION-docker.pkg.dev/PROJECT_ID/scopesignal/backend:latest
+        env:
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: scopesignal-gemini-api-key
+              key: latest
+        - name: AI_PROVIDER
+          value: auto
+        - name: GEMINI_MODEL
+          value: gemini-3.5-flash-lite
+        - name: APP_CORS_ORIGINS
+          value: https://REPLACE_WITH_CLOUDFLARE_PAGES_URL
+        - name: RATE_LIMIT_TRUST_FORWARDED_HEADERS
+          value: "false"
+        - name: GEMINI_CONNECT_TIMEOUT_MS
+          value: "10000"
+        - name: GEMINI_READ_TIMEOUT_MS
+          value: "30000"
+        resources:
+          limits:
+            cpu: "1"
+            memory: 512Mi
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 12
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 8080
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3

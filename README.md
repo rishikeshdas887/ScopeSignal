@@ -282,12 +282,17 @@ The same text is available in the app with the **Use sample request** button.
 
 ## Development integrity and disclosures
 
-- This project was built during the competition build window. No unrelated
+- Development timeline: a functional ScopeSignal prototype existed before the
+  official Round 2 build window. Round 2 work continued from that prototype;
+  the documented phases are recorded in `docs/PROGRESS.md`. No unrelated
   existing project was copied or reused.
-- AI coding tools used while building: **Freebuff** (AI coding agent, used for
-  architecture, code and tests).
-- External service used by the product at runtime: **Google Gemini API**
-  (generative AI analysis of the pasted request text).
+- AI assistance and external services used:
+  - **Freebuff (CodebuffAI)**: AI-assisted architecture, coding and tests.
+  - **Antigravity**: coding and development assistance.
+  - **ChatGPT**: product planning, architecture discussions, prompts and
+    technical review.
+  - **Google Gemini API**: runtime AI integration for analysis of pasted
+    request text.
 - Libraries: Spring Boot, React, Vite, Vitest, Testing Library and Maven
   dependencies, all under their own open-source licences. No paid, proprietary
   or copied template assets are used.
