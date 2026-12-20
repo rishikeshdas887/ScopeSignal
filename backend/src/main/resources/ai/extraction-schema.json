@@ -1,0 +1,84 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "Two or three neutral sentences about what the client request states. Do not add facts that are not in the request."
+    },
+    "requirements": {
+      "type": "array",
+      "description": "Individual project requirements found in the request. Only extract what is present in the text.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["OBJECTIVE", "DELIVERABLE", "FEATURE", "PAGE_COMPONENT", "CONTENT_ASSET", "CONSTRAINT", "DATE_MILESTONE", "RESPONSIBILITY", "ACCEPTANCE_CRITERIA"]
+          },
+          "text": {
+            "type": "string",
+            "description": "One clear requirement statement. It must not add details that the quote does not support."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["CONFIRMED", "UNCLEAR", "MISSING"],
+            "description": "CONFIRMED: explicitly stated and supported by the quote. UNCLEAR: a related detail exists but is vague or incomplete. MISSING: important information that the request does not contain."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Exact substring copied from the client request that supports this requirement. Use an empty string for MISSING items."
+          }
+        },
+        "required": ["category", "text", "status", "quote"]
+      }
+    },
+    "ambiguities": {
+      "type": "array",
+      "description": "Vague words or phrases in the request that need clarification.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": { "type": "string", "description": "The vague word or phrase." },
+          "quote": { "type": "string", "description": "Exact substring of the request that contains the term." },
+          "whyUnclear": { "type": "string", "description": "Plain-language reason why the term needs clarification." }
+        },
+        "required": ["term", "quote", "whyUnclear"]
+      }
+    },
+    "missingDecisions": {
+      "type": "array",
+      "description": "Important project decisions that the request does not answer.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": ["PAGES", "FEATURES", "CONTENT_ASSETS", "DEADLINE", "DESIGN_REFERENCE", "ACCEPTANCE_CRITERIA", "CLIENT_RESPONSIBILITIES", "DEVELOPER_RESPONSIBILITIES"]
+          },
+          "description": { "type": "string", "description": "What is missing, in one sentence." }
+        },
+        "required": ["topic", "description"]
+      }
+    },
+    "questions": {
+      "type": "array",
+      "description": "Focused clarification questions for the client. Do not ask for information the request already supplies clearly.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "The question to ask the client." },
+          "reason": { "type": "string", "description": "Why this question matters for the project scope." },
+          "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+          "priorityReason": { "type": "string", "description": "Why this priority was chosen." },
+          "answerType": { "type": "string", "enum": ["SINGLE_CHOICE", "MULTI_CHOICE", "DATE", "NUMBER", "YES_NO", "FREE_TEXT"] },
+          "options": { "type": "array", "items": { "type": "string" }, "description": "Answer choices for choice types. Empty for other types." },
+          "allowOther": { "type": "boolean" },
+          "allowNotDecided": { "type": "boolean" },
+          "relatedRequirementIndex": { "type": "integer", "description": "Zero-based index into requirements, or -1 when the question is not tied to one requirement." }
+        },
+        "required": ["text", "reason", "priority", "priorityReason", "answerType", "options", "allowOther", "allowNotDecided", "relatedRequirementIndex"]
+      }
+    }
+  },
+  "required": ["summary", "requirements", "ambiguities", "missingDecisions", "questions"]
+}

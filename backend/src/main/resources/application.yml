@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: scopesignal-backend
+  web:
+    resources:
+      add-mappings: false
+
+server:
+  port: ${APP_PORT:8081}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+scopesignal:
+  ai:
+    provider: ${AI_PROVIDER:auto}        # auto | gemini | mock
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    connect-timeout-ms: ${GEMINI_CONNECT_TIMEOUT_MS:10000}
+    read-timeout-ms: ${GEMINI_READ_TIMEOUT_MS:30000}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  limits:
+    request-min-chars: 100
+    request-max-chars: 20000
+  rate-limit:
+    # In-memory per backend process. See RateLimitInterceptor.
+    analysis-limit: ${RATE_LIMIT_ANALYSIS_LIMIT:5}
+    analysis-window-seconds: ${RATE_LIMIT_ANALYSIS_WINDOW_SECONDS:60}
+    client-limit: ${RATE_LIMIT_CLIENT_LIMIT:120}
+    client-window-seconds: ${RATE_LIMIT_CLIENT_WINDOW_SECONDS:60}
+    session-write-limit: ${RATE_LIMIT_SESSION_WRITE_LIMIT:40}
+    session-write-window-seconds: ${RATE_LIMIT_SESSION_WRITE_WINDOW_SECONDS:60}
+    # Set true only behind a reverse proxy that overwrites X-Forwarded-For.
+    trust-forwarded-headers: ${RATE_LIMIT_TRUST_FORWARDED_HEADERS:false}
+
+logging:
+  level:
+    root: INFO
+    com.scopesignal: INFO

@@ -1,0 +1,266 @@
+package com.scopesignal.service;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+import com.scopesignal.error.ApiException;
+import com.scopesignal.model.AnalysisResult;
+import com.scopesignal.model.ClientResponse;
+import com.scopesignal.model.ClarificationQuestion;
+import com.scopesignal.model.Evidence;
+import com.scopesignal.model.Requirement;
+import com.scopesignal.model.RequirementCategory;
+import com.scopesignal.model.RequirementStatus;
+import com.scopesignal.model.ResponseAnswer;
+import com.scopesignal.model.ResponseAnswerState;
+import com.scopesignal.model.ReviewState;
+import com.scopesignal.model.SessionState;
+import com.scopesignal.model.SourceType;
+import com.scopesignal.validation.NormalizedSource;
+import com.scopesignal.web.dto.AnswerUpdateRequest;
+import com.scopesignal.web.dto.ResponseAnswerInput;
+
+/**
+ * Records pasted client responses and saves the freelancer's review of each
+ * reconciled answer. Only a reviewed answer can enter the scope brief, and the
+ * brief is rebuilt from current accepted data the next time it is opened.
+ */
+@Service
+public class ResponseService {
+
+    static final int MAX_RESPONSE = 20000;
+    static final int MAX_INTERPRETATION = ResponseReconciler.MAX_INTERPRETATION;
+    static final int MAX_ANSWER = ResponseReconciler.MAX_ANSWER;
+    static final String NOTE_VERIFIED_RESPONSE = "Quotation found in the client response.";
+    private static final Pattern CONTROL_CHARS = Pattern.compile("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]");
+
+    private final SessionStore store;
+    private final ResponseReconciler reconciler;
+
+    public ResponseService(SessionStore store, ResponseReconciler reconciler) {
+        this.store = store;
+        this.reconciler = reconciler;
+    }
+
+    /** Adds one round of client answers and reconciles it against approved questions. */
+    public List<ClientResponse> addResponse(String sessionId, String responseText) {
+        return addResponse(sessionId, responseText, null);
+    }
+
+    /**
+     * Adds one round of client answers. Explicit answers are mapped by stable
+     * question id. Without them, only a strict numbered response is accepted.
+     */
+    public List<ClientResponse> addResponse(
+            String sessionId, String responseText, List<ResponseAnswerInput> explicitAnswers) {
+        SessionState session = require(sessionId);
+        validateResponseText(responseText);
+        List<ClarificationQuestion> approved = session.analysis().questions().stream()
+                .filter(ClarificationQuestion::approved)
+                .toList();
+        if (approved.isEmpty()) {
+            throw invalid("questions", "Approve at least one question first. The client can only answer questions you approved.");
+        }
+        List<ClientResponse> existing = session.responses();
+        int round = existing.size() + 1;
+        List<ResponseAnswer> reconciled;
+        try {
+            reconciled = reconciler.reconcile(
+                    responseText, approved, session.analysis().requirements(), round, explicitAnswers);
+        } catch (ResponseReconciler.MappingException e) {
+            throw invalid(e.field(), e.getMessage());
+        }
+        ClientResponse created = new ClientResponse(
+                "resp-" + round, round, Instant.now().toString(), responseText, ResponseReconciler.ENGINE, reconciled);
+        List<ClientResponse> updated = new ArrayList<>(existing);
+        updated.add(created);
+        store.put(session.withResponses(List.copyOf(updated), Instant.now()));
+        return List.copyOf(updated);
+    }
+
+    /**
+     * Saves the freelancer's review of one answer: state, answer text,
+     * interpretation and whether it is used in the scope brief.
+     */
+    public List<ClientResponse> updateAnswer(
+            String sessionId, String responseId, String answerId, AnswerUpdateRequest request) {
+        SessionState session = require(sessionId);
+        if (request == null) {
+            throw invalid("answer", "Send the reviewed answer fields.");
+        }
+        if (request.state() == null) {
+            throw invalid("state", "Choose an answer state for this answer.");
+        }
+        ResponseAnswerState state = request.state();
+
+        List<ClientResponse> responses = session.responses();
+        int responseIndex = indexOfResponse(responses, responseId);
+        if (responseIndex < 0) {
+            throw notFound("This client response was not found.");
+        }
+        ClientResponse response = responses.get(responseIndex);
+        int answerIndex = indexOfAnswer(response.answers(), answerId);
+        if (answerIndex < 0) {
+            throw notFound("This answer was not found in the client response.");
+        }
+        ResponseAnswer current = response.answers().get(answerIndex);
+
+        String interpretation = validateInterpretation(request.interpretation());
+        String answerText = "";
+        if (state != ResponseAnswerState.UNANSWERED) {
+            String rawAnswer = request.answerText() == null ? "" : request.answerText().trim();
+            if (rawAnswer.isEmpty()) {
+                throw invalid("answerText", "Add the client's answer text, copied from the client response.");
+            }
+            if (rawAnswer.length() > MAX_ANSWER) {
+                throw invalid("answerText", "The answer text is too long. The limit is " + MAX_ANSWER + " characters.");
+            }
+            Optional<String> found = NormalizedSource.of(response.rawText()).find(rawAnswer);
+            if (found.isEmpty()) {
+                throw invalid("answerText", "The answer text must be copied from the client response.");
+            }
+            answerText = found.get();
+        }
+        boolean apply = Boolean.TRUE.equals(request.applyToScope());
+        if (apply && state == ResponseAnswerState.UNANSWERED) {
+            throw invalid("applyToScope", "An unanswered question cannot be added to the scope brief.");
+        }
+
+        String note = state == current.suggestedState()
+                ? current.note()
+                : "State set by the freelancer during review.";
+
+        // Human review gate: only an applied, reviewed answer changes the requirements.
+        AnalysisResult old = session.analysis();
+        List<Requirement> requirements = new ArrayList<>(old.requirements());
+        RequirementCategory category = ResponseReconciler.categoryFor(current.questionText());
+        RequirementStatus status = state == ResponseAnswerState.FULLY_ANSWERED
+                ? RequirementStatus.CONFIRMED : RequirementStatus.UNCLEAR;
+        Evidence evidence = new Evidence(answerText, SourceType.CLIENT_RESPONSE,
+                "response-" + response.round(), true, NOTE_VERIFIED_RESPONSE);
+
+        String appliedId = current.appliedRequirementId();
+        int appliedIndex = indexOfRequirement(requirements, appliedId);
+
+        if (apply) {
+            if (appliedIndex >= 0) {
+                requirements.set(appliedIndex, new Requirement(
+                        appliedId, category, interpretation, status, evidence,
+                        ReviewState.EDITED_BY_FREELANCER, "", null, List.of()));
+            } else {
+                appliedId = nextRequirementId(requirements);
+                requirements.add(new Requirement(
+                        appliedId, category, interpretation, status, evidence,
+                        ReviewState.EDITED_BY_FREELANCER, "", null, List.of()));
+            }
+        } else if (appliedIndex >= 0) {
+            requirements.remove(appliedIndex);
+            appliedId = null;
+        }
+
+        ResponseAnswer reviewed = new ResponseAnswer(
+                current.id(), current.questionId(), current.questionText(), answerText,
+                state, current.suggestedState(), interpretation, note,
+                current.relatedRequirementIds(), appliedId);
+        List<ResponseAnswer> answers = new ArrayList<>(response.answers());
+        answers.set(answerIndex, reviewed);
+        ClientResponse updatedResponse = new ClientResponse(
+                response.id(), response.round(), response.receivedAt(), response.rawText(),
+                response.engine(), List.copyOf(answers));
+        List<ClientResponse> updatedResponses = new ArrayList<>(responses);
+        updatedResponses.set(responseIndex, updatedResponse);
+
+        AnalysisResult updatedAnalysis = new AnalysisResult(
+                old.summary(), List.copyOf(requirements), old.ambiguities(), old.missingDecisions(),
+                old.questions(), old.model(), old.generatedAt());
+        store.put(session.withAnalysisAndResponses(updatedAnalysis, List.copyOf(updatedResponses), Instant.now()));
+        return List.copyOf(updatedResponses);
+    }
+
+    void validateResponseText(String responseText) {
+        if (responseText == null || responseText.trim().isEmpty()) {
+            throw invalid("responseText", "Paste the client response before reconciling.");
+        }
+        if (responseText.length() > MAX_RESPONSE) {
+            throw invalid("responseText", "The response is too long. The limit is " + MAX_RESPONSE + " characters.");
+        }
+        if (CONTROL_CHARS.matcher(responseText).find()) {
+            throw invalid("responseText", "The response contains unsupported control characters. Paste plain text.");
+        }
+    }
+
+    private static String validateInterpretation(String value) {
+        String v = value == null ? "" : value.trim();
+        if (v.length() < 3) {
+            throw invalid("interpretation", "Add a short interpretation of the answer (at least 3 characters).");
+        }
+        if (v.length() > MAX_INTERPRETATION) {
+            throw invalid("interpretation", "The interpretation is too long. The limit is " + MAX_INTERPRETATION + " characters.");
+        }
+        return v;
+    }
+
+    private static int indexOfResponse(List<ClientResponse> responses, String responseId) {
+        for (int i = 0; i < responses.size(); i++) {
+            if (responses.get(i).id().equals(responseId)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int indexOfAnswer(List<ResponseAnswer> answers, String answerId) {
+        for (int i = 0; i < answers.size(); i++) {
+            if (answers.get(i).id().equals(answerId)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int indexOfRequirement(List<Requirement> requirements, String requirementId) {
+        if (requirementId == null) {
+            return -1;
+        }
+        for (int i = 0; i < requirements.size(); i++) {
+            if (requirements.get(i).id().equals(requirementId)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static String nextRequirementId(List<Requirement> requirements) {
+        int max = 0;
+        for (Requirement r : requirements) {
+            if (r.id() != null && r.id().startsWith("req-")) {
+                try {
+                    max = Math.max(max, Integer.parseInt(r.id().substring(4)));
+                } catch (NumberFormatException ignored) {
+                    // Non-numeric id: skip.
+                }
+            }
+        }
+        return "req-" + (max + 1);
+    }
+
+    private SessionState require(String sessionId) {
+        return store.get(sessionId).orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND, "NOT_FOUND", "This analysis session was not found. It may have expired."));
+    }
+
+    private static ApiException notFound(String message) {
+        return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", message);
+    }
+
+    private static ApiException invalid(String field, String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", message, Map.of(field, message));
+    }
+}

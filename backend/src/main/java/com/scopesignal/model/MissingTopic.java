@@ -1,0 +1,12 @@
+package com.scopesignal.model;
+
+public enum MissingTopic {
+    PAGES,
+    FEATURES,
+    CONTENT_ASSETS,
+    DEADLINE,
+    DESIGN_REFERENCE,
+    ACCEPTANCE_CRITERIA,
+    CLIENT_RESPONSIBILITIES,
+    DEVELOPER_RESPONSIBILITIES
+}
