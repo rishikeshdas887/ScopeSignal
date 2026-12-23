@@ -32,6 +32,7 @@ const ANSWER_TYPES: { value: AnswerType; label: string }[] = [
 const ORIGIN_LABELS: Record<string, string> = {
   AI: 'AI draft',
   RULE: 'Rule draft',
+  FOLLOW_UP: 'Follow-up draft',
   CUSTOM: 'Custom',
 };
 

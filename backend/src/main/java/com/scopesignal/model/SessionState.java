@@ -19,27 +19,36 @@ public final class SessionState {
     private final BriefEdits briefEdits;
     private final List<ClientResponse> responses;
     private final List<ScopeEvent> events;
+    private final long version;
 
     /** Session without an access token. Used by tests that build state directly. */
     public SessionState(String id, Instant createdAt, String originalRequest, AnalysisResult analysis) {
-        this(id, createdAt, createdAt, originalRequest, analysis, null, null, List.of(), null, List.of());
+        this(id, createdAt, createdAt, originalRequest, analysis, null, null, List.of(), null, List.of(), 0);
     }
 
     public SessionState(String id, Instant createdAt, String originalRequest, AnalysisResult analysis,
                         String accessTokenHash) {
-        this(id, createdAt, createdAt, originalRequest, analysis, null, accessTokenHash, List.of(), null, List.of());
+        this(id, createdAt, createdAt, originalRequest, analysis, null, accessTokenHash, List.of(), null, List.of(), 0);
     }
 
     public SessionState(String id, Instant createdAt, Instant updatedAt, String originalRequest,
                         AnalysisResult analysis, ScopeBrief brief, String accessTokenHash,
                         List<ClientResponse> responses, BriefEdits briefEdits) {
         this(id, createdAt, updatedAt, originalRequest, analysis, brief, accessTokenHash, responses, briefEdits,
-                List.of());
+                List.of(), 0);
     }
 
     public SessionState(String id, Instant createdAt, Instant updatedAt, String originalRequest,
                         AnalysisResult analysis, ScopeBrief brief, String accessTokenHash,
                         List<ClientResponse> responses, BriefEdits briefEdits, List<ScopeEvent> events) {
+        this(id, createdAt, updatedAt, originalRequest, analysis, brief, accessTokenHash, responses, briefEdits,
+                events, 0);
+    }
+
+    public SessionState(String id, Instant createdAt, Instant updatedAt, String originalRequest,
+                        AnalysisResult analysis, ScopeBrief brief, String accessTokenHash,
+                        List<ClientResponse> responses, BriefEdits briefEdits, List<ScopeEvent> events,
+                        long version) {
         this.id = id;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -50,6 +59,7 @@ public final class SessionState {
         this.responses = responses == null ? List.of() : List.copyOf(responses);
         this.briefEdits = briefEdits;
         this.events = events == null ? List.of() : List.copyOf(events);
+        this.version = Math.max(0, version);
     }
 
     public String id() {
@@ -88,6 +98,17 @@ public final class SessionState {
         return events;
     }
 
+    /** Optimistic-lock version. Zero for a session that is not stored yet. */
+    public long version() {
+        return version;
+    }
+
+    /** Returns a copy with the stored optimistic-lock version. */
+    public SessionState withVersion(long newVersion) {
+        return new SessionState(id, createdAt, updatedAt, originalRequest, analysis, brief, accessTokenHash,
+                responses, briefEdits, events, newVersion);
+    }
+
     /** SHA-256 hash only. The raw token is never stored. */
     public String accessTokenHash() {
         return accessTokenHash;
@@ -104,32 +125,32 @@ public final class SessionState {
     /** Returns a copy with a replaced analysis result. The cached brief is cleared so it rebuilds from current data. */
     public SessionState withAnalysis(AnalysisResult newAnalysis, Instant now) {
         return new SessionState(id, createdAt, now, originalRequest, newAnalysis, null, accessTokenHash,
-                responses, briefEdits, events);
+                responses, briefEdits, events, version);
     }
 
     /** Returns a copy with a replaced brief; the original request, analysis and responses stay. */
     public SessionState withBrief(ScopeBrief newBrief, Instant now) {
         return new SessionState(id, createdAt, now, originalRequest, analysis, newBrief, accessTokenHash,
-                responses, briefEdits, events);
+                responses, briefEdits, events, version);
     }
 
     /** Returns a copy with a replaced brief and replaced manual edits (null clears the edits). */
     public SessionState withBriefAndEdits(ScopeBrief newBrief, BriefEdits newEdits, Instant now) {
         return new SessionState(id, createdAt, now, originalRequest, analysis, newBrief, accessTokenHash,
-                responses, newEdits, events);
+                responses, newEdits, events, version);
     }
 
     /** Returns a copy with new responses. The cached brief is cleared so it rebuilds from current data. */
     public SessionState withResponses(List<ClientResponse> newResponses, Instant now) {
         return new SessionState(id, createdAt, now, originalRequest, analysis, null, accessTokenHash,
-                List.copyOf(newResponses), briefEdits, events);
+                List.copyOf(newResponses), briefEdits, events, version);
     }
 
     /** Returns a copy with a new analysis and new responses. The cached brief is cleared. */
     public SessionState withAnalysisAndResponses(
             AnalysisResult newAnalysis, List<ClientResponse> newResponses, Instant now) {
         return new SessionState(id, createdAt, now, originalRequest, newAnalysis, null, accessTokenHash,
-                List.copyOf(newResponses), briefEdits, events);
+                List.copyOf(newResponses), briefEdits, events, version);
     }
 
     /** Returns a copy with one more ledger event. */
@@ -137,14 +158,14 @@ public final class SessionState {
         if (event == null) {
             return this;
         }
-        List<ScopeEvent> next = new ArrayList<>(events);
-        next.add(event);
+        List<ScopeEvent> newEvents = new ArrayList<>(events);
+        newEvents.add(event);
         return new SessionState(id, createdAt, now, originalRequest, analysis, brief, accessTokenHash,
-                responses, briefEdits, next);
+                responses, briefEdits, newEvents, version);
     }
 
     public SessionState withEvents(List<ScopeEvent> newEvents, Instant now) {
         return new SessionState(id, createdAt, now, originalRequest, analysis, brief, accessTokenHash,
-                responses, briefEdits, newEvents == null ? List.of() : newEvents);
+                responses, briefEdits, newEvents == null ? List.of() : newEvents, version);
     }
 }

@@ -78,12 +78,10 @@ class InsightsServiceTest {
         assertThat(hidden.reviews()).isEmpty();
 
         submitOneFeedback(4, 5, 3, 5, "Very helpful. Call me on 98765 43210 or a@b.com", true);
-        // A consented review is public at once, cleaned, and does not wait for moderation or the threshold.
+        // A consented review still needs moderation before it can be public.
         SatisfactionSummary early = insightsService.satisfaction();
         assertThat(early.sufficient()).isTrue();
-        assertThat(early.reviews()).hasSize(1);
-        assertThat(early.reviews().get(0).overallRating()).isEqualTo(5);
-        assertThat(early.reviews().get(0).comment()).doesNotContain("98765").doesNotContain("a@b.com");
+        assertThat(early.reviews()).isEmpty();
         SatisfactionSummary shown = insightsService.satisfaction();
         assertThat(shown.sufficient()).isTrue();
         assertThat(shown.submissionCount()).isEqualTo(5);
@@ -103,6 +101,8 @@ class InsightsServiceTest {
         SatisfactionSummary withComment = insightsService.satisfaction();
         assertThat(withComment.comments()).hasSize(1);
         assertThat(withComment.comments().get(0)).doesNotContain("98765").doesNotContain("a@b.com");
+        assertThat(withComment.reviews()).hasSize(1);
+        assertThat(withComment.reviews().get(0).comment()).doesNotContain("98765").doesNotContain("a@b.com");
         // Public summary shape has no ids.
         assertThat(SatisfactionSummary.class.getRecordComponents())
                 .noneMatch(c -> c.getName().toLowerCase().contains("id"));
@@ -117,8 +117,7 @@ class InsightsServiceTest {
 
         SatisfactionSummary summary = insightsService.satisfaction();
         assertThat(summary.sufficient()).isFalse();
-        assertThat(summary.reviews()).hasSize(1);
-        assertThat(summary.reviews().get(0).comment()).isEqualTo("Clear and useful scope.");
+        assertThat(summary.reviews()).isEmpty();
     }
 
     @Test

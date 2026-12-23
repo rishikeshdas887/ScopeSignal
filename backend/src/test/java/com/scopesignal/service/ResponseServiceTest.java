@@ -296,6 +296,38 @@ class ResponseServiceTest {
     }
 
     @Test
+    void draftsUnapprovedFollowUpQuestionForUnsettledAnswerAndRemovesItWhenSettled() {
+        approveAll();
+        responseService.addResponse(sessionId, NUMBERED_RESPONSE);
+        int baseQuestions = store.get(sessionId).orElseThrow().analysis().questions().size();
+
+        responseService.updateAnswer(sessionId, "resp-1", "a-1-1",
+                new AnswerUpdateRequest(ResponseAnswerState.PARTIALLY_ANSWERED,
+                        "The launch date is 15 March 2027.", "Launch is around March 2027.", true));
+        List<ClarificationQuestion> questions = store.get(sessionId).orElseThrow().analysis().questions();
+        assertThat(questions).hasSize(baseQuestions + 1);
+        ClarificationQuestion followUp = questions.stream()
+                .filter(q -> q.id().equals("q-followup-a-1-1")).findFirst().orElseThrow();
+        assertThat(followUp.approved()).isFalse();
+        assertThat(followUp.origin()).isEqualTo("FOLLOW_UP");
+        assertThat(followUp.text()).contains("What is the target delivery date?");
+        assertThat(followUp.priorityReason()).isNotBlank();
+        assertThat(followUp.relatedRequirementIds()).contains("req-10");
+
+        // Saving the same open review again does not duplicate the draft.
+        responseService.updateAnswer(sessionId, "resp-1", "a-1-1",
+                new AnswerUpdateRequest(ResponseAnswerState.PARTIALLY_ANSWERED,
+                        "The launch date is 15 March 2027.", "Launch is around March 2027.", true));
+        assertThat(store.get(sessionId).orElseThrow().analysis().questions()).hasSize(baseQuestions + 1);
+
+        // A later fully answered review removes the unapproved follow-up draft.
+        responseService.updateAnswer(sessionId, "resp-1", "a-1-1",
+                new AnswerUpdateRequest(ResponseAnswerState.FULLY_ANSWERED,
+                        "The launch date is 15 March 2027.", "Launch deadline: 15 March 2027.", true));
+        assertThat(store.get(sessionId).orElseThrow().analysis().questions()).hasSize(baseQuestions);
+    }
+
+    @Test
     void explicitAnswersMapByQuestionIdAndAvoidGuessing() {
         approveAll();
         List<ClarificationQuestion> questions = store.get(sessionId).orElseThrow().analysis().questions();

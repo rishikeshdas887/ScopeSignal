@@ -44,11 +44,20 @@ class SecurityHeadersFilterTest {
         assertThat(httpsResp.getHeader("Strict-Transport-Security")).contains("max-age=31536000");
 
         MockHttpServletRequest proxied = new MockHttpServletRequest("GET", "/api/health");
+        proxied.setRemoteAddr("10.12.0.5");
         proxied.addHeader("X-Forwarded-Proto", "https");
         MockHttpServletResponse proxiedResp = new MockHttpServletResponse();
         filter.doFilter(proxied, proxiedResp, (req, res) -> {
         });
         assertThat(proxiedResp.getHeader("Strict-Transport-Security")).contains("max-age=31536000");
+
+        MockHttpServletRequest spoofed = new MockHttpServletRequest("GET", "/api/health");
+        spoofed.setRemoteAddr("203.0.113.10");
+        spoofed.addHeader("X-Forwarded-Proto", "https");
+        MockHttpServletResponse spoofedResp = new MockHttpServletResponse();
+        filter.doFilter(spoofed, spoofedResp, (req, res) -> {
+        });
+        assertThat(spoofedResp.getHeader("Strict-Transport-Security")).isNull();
     }
 
     @Test

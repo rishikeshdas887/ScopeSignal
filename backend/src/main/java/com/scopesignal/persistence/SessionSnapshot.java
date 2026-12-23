@@ -21,15 +21,16 @@ public record SessionSnapshot(
         ScopeBrief brief,
         BriefEdits briefEdits,
         List<ClientResponse> responses,
-        List<ScopeEvent> events) {
+        List<ScopeEvent> events,
+        long version) {
 
     public static SessionSnapshot of(SessionState s) {
         return new SessionSnapshot(s.id(), s.accessTokenHash(), s.createdAt().toString(), s.updatedAt().toString(),
-                s.originalRequest(), s.analysis(), s.brief(), s.briefEdits(), s.responses(), s.events());
+                s.originalRequest(), s.analysis(), s.brief(), s.briefEdits(), s.responses(), s.events(), s.version());
     }
 
     public SessionState toSessionState() {
         return new SessionState(id, Instant.parse(createdAt), Instant.parse(updatedAt), originalRequest,
-                analysis, brief, accessTokenHash, responses, briefEdits, events);
+                analysis, brief, accessTokenHash, responses, briefEdits, events, version);
     }
 }

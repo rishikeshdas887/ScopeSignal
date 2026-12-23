@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 
 export type VaseStage = 'connecting' | 'analysing' | 'complete';
 
@@ -95,7 +96,7 @@ export default function VaseBloom({ stage, result, onCancel, onDone }: VaseBloom
     }
   }
 
-  return (
+  return createPortal(
     <div className="vase-overlay">
       <div
         className={`vase-card vase-stage-${stage}`}
@@ -260,6 +261,7 @@ export default function VaseBloom({ stage, result, onCancel, onDone }: VaseBloom
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

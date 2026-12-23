@@ -162,15 +162,12 @@ describe('App routing', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Paste the invitation link from your project team.');
   });
 
-  it('shows a not-found page for unknown paths and returns to the workspace', async () => {
-    window.history.replaceState({}, '', '/does-not-exist');
-    const user = userEvent.setup();
+  it('opens the starting workspace for unknown paths and cleans the address', () => {
+    window.history.replaceState({}, '', '/**');
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Back to workspace' }));
     expect(screen.getByRole('heading', { name: 'Turn vague requests into clear scope.' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
   });
 
   it('renders the analysis page for an analysis path', async () => {

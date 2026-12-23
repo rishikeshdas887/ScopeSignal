@@ -12,12 +12,14 @@ import org.springframework.stereotype.Service;
 
 import com.scopesignal.error.ApiException;
 import com.scopesignal.model.AnalysisResult;
+import com.scopesignal.model.AnswerType;
 import com.scopesignal.model.ClientResponse;
 import com.scopesignal.model.ClarificationQuestion;
 import com.scopesignal.model.Evidence;
 import com.scopesignal.model.Requirement;
 import com.scopesignal.model.RequirementCategory;
 import com.scopesignal.model.RequirementStatus;
+import com.scopesignal.model.Priority;
 import com.scopesignal.model.ResponseAnswer;
 import com.scopesignal.model.ResponseAnswerState;
 import com.scopesignal.model.ReviewState;
@@ -197,9 +199,37 @@ public class ResponseService {
         List<ClientResponse> updatedResponses = new ArrayList<>(responses);
         updatedResponses.set(responseIndex, updatedResponse);
 
+        // Adaptive follow-up: an unsettled answer creates one unapproved draft question.
+        // It is never sent to the client until the freelancer reviews and approves it.
+        List<ClarificationQuestion> questions = new ArrayList<>(old.questions());
+        String followUpId = "q-followup-" + current.id();
+        questions.removeIf(q -> q.id().equals(followUpId) && !q.approved());
+        if (state != ResponseAnswerState.FULLY_ANSWERED
+                && questions.size() < QuestionService.MAX_QUESTIONS
+                && questions.stream().noneMatch(q -> q.id().equals(followUpId))) {
+            ClarificationQuestion source = old.questions().stream()
+                    .filter(q -> q.id().equals(current.questionId())).findFirst().orElse(null);
+            String reason = current.note() == null || current.note().isBlank()
+                    ? "The earlier answer did not fully settle this question." : current.note();
+            questions.add(new ClarificationQuestion(
+                    followUpId,
+                    followUpText(state, current.questionText()),
+                    ResponseReconciler.cap(reason, 500),
+                    source != null ? source.priority() : Priority.HIGH,
+                    "This follow-up resolves an answer that is not fully settled.",
+                    source != null ? source.answerType() : AnswerType.FREE_TEXT,
+                    source != null ? source.options() : List.of(),
+                    source != null && source.allowOther(),
+                    true,
+                    appliedId != null ? List.of(appliedId) : current.relatedRequirementIds(),
+                    false,
+                    "FOLLOW_UP",
+                    questions.size()));
+        }
+
         AnalysisResult updatedAnalysis = new AnalysisResult(
                 old.summary(), List.copyOf(requirements), old.ambiguities(), old.missingDecisions(),
-                old.questions(), old.model(), old.generatedAt());
+                List.copyOf(questions), old.model(), old.generatedAt());
         ScopeEvent event;
         if (apply && previous == null) {
             event = ScopeEvents.of(ScopeEvent.REQUIREMENT_ADDED, "CLIENT_ANSWER", appliedId,
@@ -233,6 +263,25 @@ public class ResponseService {
         if (CONTROL_CHARS.matcher(responseText).find()) {
             throw invalid("responseText", "The response contains unsupported control characters. Paste plain text.");
         }
+    }
+
+    private static String followUpText(ResponseAnswerState state, String questionText) {
+        String q = questionText == null ? "" : questionText.trim();
+        String lead = switch (state) {
+            case UNANSWERED -> "You did not answer this earlier: ";
+            case AMBIGUOUS -> "Your earlier answer was unclear. ";
+            case CONFLICTING -> "Your earlier answer conflicts with the current scope. ";
+            case PARTIALLY_ANSWERED -> "Your earlier answer was partial. ";
+            case FULLY_ANSWERED -> "";
+        };
+        String ask = switch (state) {
+            case UNANSWERED -> " Please answer it now.";
+            case AMBIGUOUS -> " Please give one specific answer.";
+            case CONFLICTING -> " Please confirm the correct answer.";
+            case PARTIALLY_ANSWERED -> " Please add the missing detail.";
+            case FULLY_ANSWERED -> "";
+        };
+        return ResponseReconciler.cap(lead + q + ask, 500);
     }
 
     private static String validateInterpretation(String value) {

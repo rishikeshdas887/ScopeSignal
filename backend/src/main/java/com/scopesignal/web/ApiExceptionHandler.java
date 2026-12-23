@@ -20,6 +20,7 @@ import com.scopesignal.ai.AiExceptions.AiTimeoutException;
 import com.scopesignal.ai.AiExceptions.AiUnavailableException;
 import com.scopesignal.error.ApiException;
 import com.scopesignal.error.RateLimitedException;
+import com.scopesignal.persistence.OptimisticLockException;
 import com.scopesignal.web.dto.ApiError;
 
 /** Maps every error to the public error shape. Never logs request content. */
@@ -39,6 +40,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, ApiError>> handleApi(ApiException e) {
         return body(e.status(), e.code(), e.getMessage(), e.fields());
+    }
+
+    @ExceptionHandler(OptimisticLockException.class)
+    public ResponseEntity<Map<String, ApiError>> handleConcurrentUpdate(OptimisticLockException e) {
+        log.warn("Concurrent session update rejected");
+        return body(HttpStatus.CONFLICT, "CONCURRENT_UPDATE",
+                "This session changed in another request. Reload the session and try again.", Map.of());
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})

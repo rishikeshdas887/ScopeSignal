@@ -115,7 +115,7 @@ public class QuestionService {
                 usedIds.add(id);
             }
             String origin = in.origin() == null || in.origin().isBlank() ? "CUSTOM" : in.origin().trim();
-            if (!origin.equals("AI") && !origin.equals("RULE")) {
+            if (!origin.equals("AI") && !origin.equals("RULE") && !origin.equals("FOLLOW_UP")) {
                 origin = "CUSTOM";
             }
             int order = in.order() == null ? i : in.order();

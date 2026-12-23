@@ -17,6 +17,16 @@ function decodeSegment(value: string): string {
   }
 }
 
+function knownPath(path: string): string {
+  const isKnown =
+    path === '/' ||
+    path === '/client' ||
+    path === '/insights' ||
+    /^\/analysis\/[^/]+$/.test(path) ||
+    /^\/client\/[^/]+$/.test(path);
+  return isKnown ? path : '/';
+}
+
 function initialRole(): UserRole | null {
   const path = window.location.pathname;
   if (path === '/') {
@@ -31,13 +41,13 @@ function isClientRoute(to: string): boolean {
 }
 
 export default function App() {
-  const [path, setPath] = useState(() => window.location.pathname);
+  const [path, setPath] = useState(() => knownPath(window.location.pathname));
   const [role, setRole] = useState<UserRole | null>(initialRole);
 
   const blockedForClient = role === 'client' && !isClientRoute(path);
 
   useEffect(() => {
-    const onPop = () => setPath(window.location.pathname);
+    const onPop = () => setPath(knownPath(window.location.pathname));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -45,6 +55,12 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path, role]);
+
+  useEffect(() => {
+    if (window.location.pathname !== path) {
+      window.history.replaceState({}, '', path);
+    }
+  }, [path]);
 
   useEffect(() => {
     if (blockedForClient) {
@@ -111,16 +127,8 @@ export default function App() {
       viewKey = 'workspace';
     }
   } else {
-    content = (
-      <main className="page">
-        <h1>Page not found</h1>
-        <p className="lede">That address does not exist in ScopeSignal.</p>
-        <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
-          Back to workspace
-        </button>
-      </main>
-    );
-    viewKey = 'not-found';
+    content = <WorkspacePage navigate={navigate} />;
+    viewKey = 'workspace';
   }
 
   const clientArea =

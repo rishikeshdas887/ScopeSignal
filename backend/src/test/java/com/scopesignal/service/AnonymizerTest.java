@@ -18,11 +18,32 @@ class AnonymizerTest {
     }
 
     @Test
-    void truncatesLongComments() {
+    void keepsUnicodeTextThatIsNotPersonalInformation() {
+        String input = "Résumé café — 日本語 — emoji 🙂 done";
+        String cleaned = Anonymizer.clean(input);
+        assertThat(cleaned).isEqualTo(input);
+    }
+
+    @Test
+    void truncatesVeryLongAdversarialString() {
         String longText = "a".repeat(600);
         String cleaned = Anonymizer.clean(longText);
         assertThat(cleaned).isNotNull();
         assertThat(cleaned.length()).isLessThanOrEqualTo(500);
+    }
+
+    @Test
+    void handlesRegexReDoSInput() {
+        String input = "a".repeat(500) + "(" + "a".repeat(500) + ")";
+        String cleaned = Anonymizer.clean(input);
+        assertThat(cleaned).isNotNull();
+    }
+
+    @Test
+    void doesNotRemoveObfuscatedContactInfoBecauseItIsNotRecognised() {
+        String input = "Reach me at email at example dot com";
+        String cleaned = Anonymizer.clean(input);
+        assertThat(cleaned).contains("email at example dot com");
     }
 
     @Test

@@ -42,12 +42,25 @@ public class InMemorySessionRepository implements SessionRepository {
     @Override
     public synchronized void saveSession(SessionState session) {
         evictExpired();
-        if (!sessions.containsKey(session.id()) && sessions.size() >= MAX_SESSIONS) {
-            sessions.values().stream()
-                    .min(Comparator.comparing(SessionState::createdAt))
-                    .ifPresent(oldest -> sessions.remove(oldest.id()));
+        SessionState existing = sessions.get(session.id());
+        if (existing == null) {
+            if (session.version() > 0) {
+                throw new OptimisticLockException(
+                        "Session was updated by another writer: " + session.id());
+            }
+            if (sessions.size() >= MAX_SESSIONS) {
+                sessions.values().stream()
+                        .min(Comparator.comparing(SessionState::createdAt))
+                        .ifPresent(oldest -> sessions.remove(oldest.id()));
+            }
+            sessions.put(session.id(), session.withVersion(1));
+            return;
         }
-        sessions.put(session.id(), session);
+        if (session.version() <= 0 || existing.version() != session.version()) {
+            throw new OptimisticLockException(
+                    "Session was updated by another writer: " + session.id());
+        }
+        sessions.put(session.id(), session.withVersion(existing.version() + 1));
     }
 
     @Override

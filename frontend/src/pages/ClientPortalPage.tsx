@@ -97,6 +97,39 @@ function ClientBriefView({ brief }: { brief: ClientBrief }) {
 }
 
 const FALLBACK_ERROR = 'Could not open this invitation link.';
+const DRAFT_PREFIX = 'scopesignal.clientDraft.';
+
+interface PortalDraft {
+  answers: Record<string, string>;
+  multi: Record<string, string[]>;
+  otherText: Record<string, string>;
+}
+
+/** Restores answers saved in this browser tab before the client submits. */
+function loadDraft(token: string): PortalDraft {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_PREFIX + token);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PortalDraft>;
+      return {
+        answers: parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {},
+        multi: parsed.multi && typeof parsed.multi === 'object' ? parsed.multi : {},
+        otherText: parsed.otherText && typeof parsed.otherText === 'object' ? parsed.otherText : {},
+      };
+    }
+  } catch {
+    // Keep the form usable when storage is blocked or the saved draft is corrupt.
+  }
+  return { answers: {}, multi: {}, otherText: {} };
+}
+
+function clearDraft(token: string): void {
+  try {
+    sessionStorage.removeItem(DRAFT_PREFIX + token);
+  } catch {
+    // Nothing to clear when storage is blocked.
+  }
+}
 
 function errorCopy(code: string | null): { heading: string; hint: string } {
   if (code === 'INVITATION_EXPIRED') {
@@ -123,9 +156,9 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [multi, setMulti] = useState<Record<string, string[]>>({});
-  const [otherText, setOtherText] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>(() => loadDraft(token).answers);
+  const [multi, setMulti] = useState<Record<string, string[]>>(() => loadDraft(token).multi);
+  const [otherText, setOtherText] = useState<Record<string, string>>(() => loadDraft(token).otherText);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [ack, setAck] = useState<string | null>(null);
@@ -163,6 +196,20 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
       active = false;
     };
   }, [token]);
+
+  useEffect(() => {
+    if (loading || !view || view.alreadyResponded) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(
+        DRAFT_PREFIX + token,
+        JSON.stringify({ answers, multi, otherText } satisfies PortalDraft),
+      );
+    } catch {
+      // Draft saving is a convenience; submission still works without storage.
+    }
+  }, [loading, view, token, answers, multi, otherText]);
 
   const questions = useMemo<ClientQuestion[]>(
     () => (view ? view.questions.slice().sort((a, b) => a.order - b.order) : []),
@@ -216,6 +263,7 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
     setAnswerError(null);
     try {
       const result = await submitClientAnswers(token, payload);
+      clearDraft(token);
       setAck(result.message);
       setView((prev) => (prev ? { ...prev, alreadyResponded: true, status: 'COMPLETED' } : prev));
     } catch (e) {

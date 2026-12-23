@@ -114,6 +114,7 @@ class PersistenceTest {
         when(metadata.getColumnCount()).thenReturn(1);
         when(resultSet.getMetaData()).thenReturn(metadata);
         when(statement.executeQuery()).thenReturn(resultSet);
+        when(plainStatement.executeQuery(anyString())).thenReturn(resultSet);
 
         HikariDataSource dataSource = mock(HikariDataSource.class);
         when(dataSource.getConnection()).thenReturn(connection);

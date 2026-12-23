@@ -1,6 +1,8 @@
 package com.scopesignal.web;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -45,8 +47,39 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         if (request.isSecure()) {
             return true;
         }
+        if (!isTrustedProxy(request.getRemoteAddr())) {
+            return false;
+        }
         String forwardedProto = request.getHeader("X-Forwarded-Proto");
         return forwardedProto != null
                 && "https".equalsIgnoreCase(forwardedProto.split(",")[0].trim());
+    }
+
+    /**
+     * Only a direct peer on a private, loopback, link-local or carrier-grade NAT
+     * address can be the hosting proxy. A public client cannot claim HTTPS with
+     * a forwarded header of its own.
+     */
+    private static boolean isTrustedProxy(String remoteAddr) {
+        if (remoteAddr == null || remoteAddr.isBlank()) {
+            return false;
+        }
+        try {
+            InetAddress address = InetAddress.getByName(remoteAddr);
+            if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
+                return true;
+            }
+            byte[] raw = address.getAddress();
+            if (raw.length == 4) {
+                int first = raw[0] & 0xff;
+                int second = raw[1] & 0xff;
+                // 100.64.0.0/10 is shared address space (RFC 6598) used by managed proxies.
+                return first == 100 && second >= 64 && second <= 127;
+            }
+            // IPv6 unique local addresses (fc00::/7).
+            return (raw[0] & 0xfe) == 0xfc;
+        } catch (UnknownHostException e) {
+            return false;
+        }
     }
 }

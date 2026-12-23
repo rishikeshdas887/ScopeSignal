@@ -44,29 +44,51 @@ public class JdbcSessionRepository implements SessionRepository {
         } catch (RuntimeException e) {
             return Optional.empty();
         }
-        List<String> rows = jdbc.query(
-                "SELECT data FROM sessions WHERE id = ? AND updated_at > NOW() - INTERVAL '2 hours'",
-                (rs, n) -> rs.getString(1), uuid);
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(mapper.readValue(rows.get(0), SessionSnapshot.class).toSessionState());
+        List<SessionState> rows = jdbc.query(
+                "SELECT data, version FROM sessions WHERE id = ? AND updated_at > NOW() - INTERVAL '2 hours'",
+                (rs, n) -> mapper.readValue(rs.getString(1), SessionSnapshot.class).toSessionState()
+                        .withVersion(rs.getLong(2)), uuid);
+        return rows.stream().findFirst();
     }
 
+    /**
+     * Inserts a new session or updates an existing one with one atomic statement.
+     * The UPDATE is guarded by the expected version and increments it in the same
+     * statement, so two writers on separate connections or application instances
+     * cannot silently overwrite each other.
+     */
     @Override
     public void saveSession(SessionState session) {
+        UUID id = UUID.fromString(session.id());
+        String hash = session.accessTokenHash() == null ? "" : session.accessTokenHash();
         String data = mapper.writeValueAsString(SessionSnapshot.of(session));
-        jdbc.update("""
-                INSERT INTO sessions (id, access_token_hash, created_at, updated_at, data)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET
-                  access_token_hash = EXCLUDED.access_token_hash,
-                  updated_at = EXCLUDED.updated_at,
-                  data = EXCLUDED.data
-                """,
-                UUID.fromString(session.id()),
-                session.accessTokenHash() == null ? "" : session.accessTokenHash(),
-                ts(session.createdAt()), ts(session.updatedAt()), data);
+        int changed;
+        if (session.version() <= 0) {
+            changed = jdbc.update("""
+                    INSERT INTO sessions (id, access_token_hash, created_at, updated_at, data, version)
+                    VALUES (?, ?, ?, ?, ?, 1)
+                    ON CONFLICT (id) DO NOTHING
+                    """,
+                    id, hash, ts(session.createdAt()), ts(session.updatedAt()), data);
+            if (changed == 0) {
+                throw new OptimisticLockException(
+                        "Session was created or updated by another writer: " + id);
+            }
+        } else {
+            changed = jdbc.update("""
+                    UPDATE sessions SET
+                      access_token_hash = ?,
+                      updated_at = ?,
+                      data = ?,
+                      version = version + 1
+                    WHERE id = ? AND version = ?
+                    """,
+                    hash, ts(session.updatedAt()), data, id, session.version());
+            if (changed == 0) {
+                throw new OptimisticLockException(
+                        "Session was updated by another writer: " + id);
+            }
+        }
         jdbc.update("DELETE FROM sessions WHERE updated_at < NOW() - INTERVAL '7 days'");
     }
 

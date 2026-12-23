@@ -83,7 +83,7 @@ public class PersistenceConfig {
         return new PersistenceInfo(sessionRepository.mode());
     }
 
-    private static HikariDataSource buildDataSource(String rawUrl, String username, String password, int poolSize) {
+    static HikariDataSource buildDataSource(String rawUrl, String username, String password, int poolSize) {
         String jdbcUrl = rawUrl.trim();
         String user = username == null ? "" : username.trim();
         String pass = password == null ? "" : password;
@@ -133,7 +133,7 @@ public class PersistenceConfig {
 
     private static final long MIGRATION_LOCK_KEY = 0x53434F5045534947L;
 
-    private static void runMigrations(DataSource dataSource) {
+    static void runMigrations(DataSource dataSource) {
         try (Connection lockConnection = dataSource.getConnection()) {
             // One connection holds a session-level advisory lock, so two instances that
             // start at the same time cannot apply the same migration twice.
@@ -158,6 +158,8 @@ public class PersistenceConfig {
         }
     }
 
+    private static final List<String> MIGRATIONS = List.of("V1__init.sql", "V2__session_version.sql");
+
     private static void applyMigrations(JdbcTemplate jdbc) {
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -165,36 +167,37 @@ public class PersistenceConfig {
                   applied_at TIMESTAMPTZ NOT NULL
                 )
                 """);
-        String version = "V1__init.sql";
-        Integer applied = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM schema_migrations WHERE version = ?", Integer.class, version);
-        if (applied != null && applied > 0) {
-            return;
-        }
-        String sql;
-        try (InputStream in = new ClassPathResource("db/migration/" + version).getInputStream()) {
-            sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not read database migration " + version, e);
-        }
-        List<String> statements = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        for (String line : sql.split("\\R")) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("--") || trimmed.isEmpty()) {
+        List<String> applied = jdbc.query(
+                "SELECT version FROM schema_migrations", (rs, n) -> rs.getString(1));
+        for (String version : MIGRATIONS) {
+            if (applied.contains(version)) {
                 continue;
             }
-            current.append(line).append('\n');
-            if (trimmed.endsWith(";")) {
-                String statement = current.toString().trim();
-                statements.add(statement.substring(0, statement.length() - 1));
-                current.setLength(0);
+            String sql;
+            try (InputStream in = new ClassPathResource("db/migration/" + version).getInputStream()) {
+                sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                throw new IllegalStateException("Could not read database migration " + version, e);
             }
+            List<String> statements = new ArrayList<>();
+            StringBuilder current = new StringBuilder();
+            for (String line : sql.split("\\R")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("--") || trimmed.isEmpty()) {
+                    continue;
+                }
+                current.append(line).append('\n');
+                if (trimmed.endsWith(";")) {
+                    String statement = current.toString().trim();
+                    statements.add(statement.substring(0, statement.length() - 1));
+                    current.setLength(0);
+                }
+            }
+            for (String statement : statements) {
+                jdbc.execute(statement);
+            }
+            jdbc.update("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                    version, OffsetDateTime.now(ZoneOffset.UTC));
         }
-        for (String statement : statements) {
-            jdbc.execute(statement);
-        }
-        jdbc.update("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
-                version, OffsetDateTime.now(ZoneOffset.UTC));
     }
 }

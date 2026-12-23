@@ -239,7 +239,11 @@ class BriefServiceTest {
                 "md-1", MissingTopic.DESIGN_REFERENCE, "No design reference or style direction is specified.", List.of());
         AnalysisResult analysis = new AnalysisResult("summary", List.of(constraint), List.of(),
                 List.of(designMissing), List.of(), "test-model", Instant.now().toString());
-        store.put(new SessionState(id, Instant.now(), "Build a website.", analysis));
+        SessionState existing = store.get(id).orElse(null);
+        SessionState seeded = existing == null
+                ? new SessionState(id, Instant.now(), "Build a website.", analysis)
+                : existing.withAnalysis(analysis, Instant.now());
+        store.put(seeded);
         return briefService.getBrief(id);
     }
 
