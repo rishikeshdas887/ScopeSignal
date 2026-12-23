@@ -111,9 +111,23 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     }
 
     static String stripMatrixParams(String path) {
-        if (path == null || path.indexOf(';') < 0) {
+        if (path == null) {
+            return null;
+        }
+        // Decode percent-encoded separators too, so %3b cannot hide a matrix parameter.
+        String decoded;
+        try {
+            decoded = java.net.URLDecoder.decode(path, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (RuntimeException e) {
+            decoded = path;
+        }
+        if (decoded.indexOf(';') < 0) {
+            decoded = path;
+        }
+        if (decoded.indexOf(';') < 0) {
             return path;
         }
+        path = decoded;
         StringBuilder clean = new StringBuilder(path.length());
         boolean inParam = false;
         for (int i = 0; i < path.length(); i++) {
