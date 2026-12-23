@@ -202,3 +202,139 @@ export type BriefUpdate = Pick<
 
 /** BriefUpdate without a session id; kept as an alias for existing imports. */
 export type BriefUpdateFields = BriefUpdate;
+
+export type InvitationStatus = 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'REVOKED';
+
+export interface InvitationView {
+  id: string;
+  status: InvitationStatus;
+  createdAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
+  feedbackRequested: boolean;
+  feedbackSubmitted: boolean;
+  briefPublished: boolean;
+}
+
+export interface CreatedInvitation {
+  invitation: InvitationView;
+  token: string;
+}
+
+export interface ClientQuestion {
+  id: string;
+  text: string;
+  priority: Priority;
+  answerType: AnswerType;
+  options: string[];
+  allowOther: boolean;
+  allowNotDecided: boolean;
+  order: number;
+}
+
+export interface ClientBrief {
+  projectTitle: string;
+  objective: string;
+  deliverables: string[];
+  features: string[];
+  constraints: string[];
+  datesAndMilestones: string[];
+  clientResponsibilities: string[];
+  developerResponsibilities: string[];
+  acceptanceCriteria: string[];
+  unresolvedDecisions: string[];
+  toBeConfirmed: string[];
+  disclaimer: string;
+}
+
+export interface ClientPortalView {
+  status: InvitationStatus;
+  expiresAt: string;
+  introduction: string;
+  projectTitle: string;
+  questions: ClientQuestion[];
+  alreadyResponded: boolean;
+  brief: ClientBrief | null;
+  feedbackRequested: boolean;
+  feedbackSubmitted: boolean;
+  privacyNotice: string;
+}
+
+export interface ClientAnswerInput {
+  questionId: string;
+  answerText: string;
+}
+
+export interface FeedbackInput {
+  clarity: number;
+  usefulness: number;
+  accuracy: number;
+  overall: number;
+  comment?: string;
+  consentPublic?: boolean;
+}
+
+export interface TrendPoint {
+  date: string;
+  averageOverall: number;
+  count: number;
+}
+
+export interface ReviewSummary {
+  comment: string;
+  overallRating: number;
+  createdAt: string;
+}
+
+export interface SatisfactionSummary {
+  sufficient: boolean;
+  submissionCount: number;
+  threshold: number;
+  message: string;
+  label: string;
+  overallAverage: number | null;
+  averages: Record<string, number>;
+  distribution: Record<string, number>;
+  trend: TrendPoint[];
+  comments: string[];
+  reviews: ReviewSummary[];
+}
+
+export interface ScopeEvent {
+  id: string;
+  type: string;
+  timestamp: string;
+  sourceCategory: string;
+  requirementId: string | null;
+  questionId: string | null;
+  previousValue: string | null;
+  newValue: string | null;
+  description: string;
+}
+
+export interface ScopeVersionItem {
+  id: string;
+  text: string;
+}
+
+export interface ScopeVersion {
+  id: string;
+  label: string;
+  timestamp: string;
+  items: ScopeVersionItem[];
+}
+
+export interface SessionInsights {
+  totalApprovedQuestions: number;
+  fullyAnswered: number;
+  partiallyAnswered: number;
+  ambiguous: number;
+  conflicting: number;
+  unanswered: number;
+  remainingUnresolvedDecisions: number;
+  resolutionRate: number;
+  label: string;
+  remainingDecisions: string[];
+  timeline: ScopeEvent[];
+  versions: ScopeVersion[];
+}

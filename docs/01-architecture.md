@@ -147,3 +147,31 @@ Checked December 2026 official Gemini docs (`ai.google.dev/gemini-api/docs`).
 - Frontend: static build, `VITE_API_BASE_URL` points to the backend.
 - Decide providers in Phase 8 after checking free-tier limits. No paid service
   without approval.
+
+
+## Round 3 extension architecture
+
+```
+React pages
+  /                 WorkspacePage -> waitForBackend() (GET /api/health retries) -> one POST /api/analyses
+  /analysis/:id     AnalysisPage -> tabs: requirements, clarifications, responses, brief, share, insights
+  /client/:token    ClientPortalPage -> public portal (invitation token only)
+  /insights         InsightsPage -> GET /api/insights/satisfaction
+Spring Boot controllers
+  AnalysisController / ResponseController / BriefController / HealthController
+  InvitationController (session protected under /api/analyses/{id}/invitations)
+  ClientPortalController (public under /api/client/{token})
+  InsightsController (/api/insights/satisfaction, /api/analyses/{id}/insights, moderation)
+Services
+  AnalysisService, RequirementService, QuestionService, ResponseService, BriefService (existing)
+  InvitationService, ClientPortalService, FeedbackService, InsightsService, Anonymizer, ScopeEvents
+Storage
+  SessionRepository interface
+    InMemorySessionRepository (tests, local default; not permanent)
+    JdbcSessionRepository (PostgreSQL, JSON session snapshots, invitations, feedback)
+  PersistenceConfig builds the pool, verifies the connection and runs db/migration SQL.
+```
+
+The existing session token security model is unchanged. Scope events are stored inside the
+session snapshot and exposed through the insights endpoint. Client answers still go through
+`ResponseReconciler` and still require freelancer review before they change the brief.

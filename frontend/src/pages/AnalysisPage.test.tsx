@@ -75,7 +75,7 @@ describe('AnalysisPage', () => {
 
     expect(screen.getByRole('heading', { name: /Clarification questions/ })).toBeInTheDocument();
     expect(screen.getByDisplayValue('What is the target delivery date?')).toBeInTheDocument();
-    expect(screen.getByText('Step 2 of 4 · Clarifications')).toBeInTheDocument();
+    expect(screen.getByText('Clarifications', { selector: '.eyebrow' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Confirmed/ })).not.toBeInTheDocument();
   });
 
@@ -108,6 +108,29 @@ describe('AnalysisPage', () => {
     expect(requirementsTab).toHaveFocus();
   });
 
+  it('shows all six sections with plain labels and no misleading step count', async () => {
+    mockSessionOk();
+    render(<AnalysisPage sessionId={SESSION_ID} navigate={vi.fn()} />);
+
+    await screen.findByRole('heading', { name: 'Analysis' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(6);
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      'Requirements',
+      expect.stringMatching(/^Clarifications/),
+      expect.stringMatching(/^Client responses/),
+      'Scope brief',
+      'Client portal',
+      'Clarity & ledger',
+    ]);
+    expect(screen.queryByText(/Step \d of \d/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\d+ · /)).not.toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: 'Analysis sections' })).toBeInTheDocument();
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    tabs.slice(1).forEach((tab) => expect(tab).toHaveAttribute('tabindex', '-1'));
+  });
+
   it('opens the Client responses tab with the response form', async () => {
     mockSessionOk();
     const user = userEvent.setup();
@@ -117,7 +140,7 @@ describe('AnalysisPage', () => {
     await user.click(screen.getByRole('tab', { name: /Client responses/ }));
 
     expect(screen.getByRole('heading', { name: /Client responses/ })).toBeInTheDocument();
-    expect(screen.getByText('Step 3 of 4 · Client responses')).toBeInTheDocument();
+    expect(screen.getByText('Client responses', { selector: '.eyebrow' })).toBeInTheDocument();
     expect(screen.getByLabelText('Client response text')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Confirmed/ })).not.toBeInTheDocument();
   });
@@ -260,7 +283,7 @@ describe('AnalysisPage', () => {
       await within(card).findByText('Answer review saved and added to the scope brief.'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /1 · Requirements/ }));
+    await user.click(screen.getByRole('tab', { name: /^Requirements/ }));
     const newCard = (await screen.findByText('Launch deadline: 15 March 2027.')).closest('article')!;
     expect(within(newCard).getByText('Source: Client response')).toBeInTheDocument();
     // A reviewed client answer is changed in the Client responses tab, not here.

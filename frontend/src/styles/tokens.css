@@ -6,8 +6,8 @@
   --surface-raised: #ffffff;
   --ink: #18212b;
   --muted: #5f6b76;
-  --line: #ddd4c6;
-  --line-strong: #cfc4b2;
+  --line: #d8dfd8;
+  --line-strong: #c3cec6;
   --signal: #0f6b63;
   --signal-strong: #0b554f;
   --signal-soft: #e5f1ef;
@@ -20,6 +20,11 @@
   --missing-soft: #eef2f7;
   --danger: #b42318;
   --danger-soft: #fbe9e7;
+  --gold: #b8862b;
+  --gold-soft: #fbf2dd;
+  --info: #1f5f8b;
+  --info-soft: #eaf2f8;
+  --bracket: #0f6b63;
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 16px;

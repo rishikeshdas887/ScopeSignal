@@ -16,6 +16,7 @@ import com.scopesignal.model.Requirement;
 import com.scopesignal.model.RequirementCategory;
 import com.scopesignal.model.RequirementStatus;
 import com.scopesignal.model.ReviewState;
+import com.scopesignal.model.ScopeEvent;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.model.SourceType;
 import com.scopesignal.validation.EvidenceValidator;
@@ -46,7 +47,7 @@ public class RequirementService {
     }
 
     /** ACCEPT or REJECT one requirement flagged for review. */
-    public Requirement review(String sessionId, String requirementId, String decision) {
+    public synchronized Requirement review(String sessionId, String requirementId, String decision) {
         SessionState session = require(sessionId);
         String clean = decision == null ? "" : decision.trim().toUpperCase(Locale.ROOT);
         if (!"ACCEPT".equals(clean) && !"REJECT".equals(clean)) {
@@ -67,12 +68,16 @@ public class RequirementService {
                 accept ? "Accepted by the freelancer after review." : "Rejected by the freelancer.",
                 null, List.of());
         requirements.set(index, updated);
-        save(session, requirements);
+        ScopeEvent event = ScopeEvents.of(
+                accept ? ScopeEvent.CLARIFICATION_ACCEPTED : ScopeEvent.REQUIREMENT_REJECTED,
+                "FREELANCER", current.id(), null, current.text(), accept ? current.text() : null,
+                accept ? "Requirement accepted after review." : "Requirement rejected by the freelancer.");
+        save(session, requirements, event);
         return updated;
     }
 
     /** Edit the text, status or category of a requirement. Evidence is kept for traceability. */
-    public Requirement update(String sessionId, String requirementId, RequirementUpdateRequest request) {
+    public synchronized Requirement update(String sessionId, String requirementId, RequirementUpdateRequest request) {
         SessionState session = require(sessionId);
         if (request == null) {
             throw invalid("requirement", "Send the requirement fields to save.");
@@ -132,16 +137,19 @@ public class RequirementService {
                 flagged ? ReviewState.NEEDS_REVIEW : ReviewState.EDITED_BY_FREELANCER,
                 String.join(" ", notes), null, List.of());
         requirements.set(index, updated);
-        save(session, requirements);
+        ScopeEvent event = ScopeEvents.of(ScopeEvent.REQUIREMENT_MODIFIED, "FREELANCER", current.id(), null,
+                current.text(), text, "Requirement edited by the freelancer.");
+        save(session, requirements, event);
         return updated;
     }
 
-    private void save(SessionState session, List<Requirement> requirements) {
+    private void save(SessionState session, List<Requirement> requirements, ScopeEvent event) {
         AnalysisResult old = session.analysis();
         AnalysisResult updated = new AnalysisResult(
                 old.summary(), List.copyOf(requirements), old.ambiguities(), old.missingDecisions(),
                 old.questions(), old.model(), old.generatedAt());
-        store.put(session.withAnalysis(updated, Instant.now()));
+        Instant now = Instant.now();
+        store.put(session.withAnalysis(updated, now).withEvent(event, now));
     }
 
     /** Requirement rows created from a reviewed client answer are owned by the Client responses tab. */

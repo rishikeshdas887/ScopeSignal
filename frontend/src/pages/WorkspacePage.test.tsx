@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WorkspacePage from './WorkspacePage';
@@ -57,12 +57,11 @@ describe('WorkspacePage', () => {
     await user.click(screen.getByRole('button', { name: 'Use sample request' }));
     await user.click(screen.getByRole('button', { name: 'Analyse request' }));
 
-    expect(await screen.findByRole('button', { name: 'Analyse request' })).toBeEnabled();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/analyses',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ requestText: SAMPLE_REQUEST }) }),
     );
-    expect(navigate).toHaveBeenCalledWith(`/analysis/${SESSION_ID}`);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(`/analysis/${SESSION_ID}`), { timeout: 3000 });
     expect(sessionStorage.getItem('scopesignal.lastSessionId')).toBe(SESSION_ID);
     expect(sessionStorage.getItem(`scopesignal.sessionToken.${SESSION_ID}`)).toBe('tab-access-token');
   });

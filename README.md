@@ -59,6 +59,50 @@ Working product through Phase 6, hardened in the production hardening pass:
   with a `Retry-After` header.
 - Planned next phases: shareable client portal and deployment.
 
+## Round 3 extension status
+
+Three product improvements are now implemented on top of the existing workflow.
+
+| Capability | Implemented | Tested | Deployed | Notes |
+|---|---|---|---|---|
+| Cold-start safe wake flow (health GET retries, single analysis POST) | Yes | Yes | No (this pass) | Existing live deploy still has the earlier retry fix |
+| Interactive Client Response Portal (`/client/:token`) | Yes | Yes | No (this pass) | Invitation links, revoke, one response, approved questions only |
+| Clarity progress analytics + scope ledger/version compare | Yes | Yes | No (this pass) | Freelancer tab "6 · Clarity & ledger" |
+| Anonymous client satisfaction + public `/insights` | Yes | Yes | No (this pass) | Threshold 5 submissions; moderated consented comments only |
+| PostgreSQL persistence (sessions, invitations, feedback, scope events) | Yes | Yes (unit/snapshot) | No | Needs a free `DATABASE_URL` on Render; no live database tested yet |
+
+Important honesty notes:
+- Without `DATABASE_URL` the backend reports `"persistence":"memory"` in `/api/health`. Data is
+  lost on restart in that mode and the app does not claim it is saved permanently.
+- No database has been provisioned. To enable persistence set `DATABASE_URL`,
+  `DATABASE_USERNAME` and `DATABASE_PASSWORD` in the Render service environment.
+- Tests do not call Gemini or a live database.
+- Documentation: `docs/05-security-and-privacy.md`, `docs/06-database-and-deployment.md`.
+
+### New REST endpoints
+
+Freelancer (session token required, `X-Session-Token`):
+- `POST /api/analyses/{id}/invitations` body `{ expiresInDays }` -> `{ invitation, token }` (token returned once)
+- `GET /api/analyses/{id}/invitations`
+- `POST /api/analyses/{id}/invitations/{invitationId}/revoke`
+- `POST /api/analyses/{id}/invitations/{invitationId}/request-feedback` (publishes brief, requests feedback)
+- `GET /api/analyses/{id}/insights` (clarity metrics, remaining decisions, ledger timeline, versions)
+
+Public client portal (invitation token only, no session token):
+- `GET /api/client/{token}`
+- `POST /api/client/{token}/responses` body `{ answers: [{ questionId, answerText }] }`
+- `POST /api/client/{token}/feedback` body `{ clarity, usefulness, accuracy, overall, comment?, consentPublic? }`
+
+Public aggregate insights:
+- `GET /api/insights/satisfaction` (hidden below threshold; aggregate numbers and moderated comments only)
+- `POST /api/insights/feedback/{feedbackId}/moderation` header `X-Moderation-Key`, body `{ moderated }`
+
+### Frontend routes
+- `/` workspace and new analysis
+- `/analysis/:sessionId` analysis workspace (tabs: Requirements, Clarifications, Client responses, Scope brief, Client portal, Clarity & ledger)
+- `/client/:token` client portal (no account)
+- `/insights` anonymous satisfaction dashboard
+
 ## Stack
 
 | Part | Technology |
@@ -66,7 +110,7 @@ Working product through Phase 6, hardened in the production hardening pass:
 | Frontend | React 19, TypeScript, Vite 8, hand-written CSS, Vitest |
 | Backend | Java 21, Spring Boot 4.1.1, Spring Web MVC, Jackson 3, Maven |
 | AI | Google Gemini REST `generateContent` with JSON schema (`gemini-3.5-flash-lite` by default) |
-| State | In-memory sessions (2 h idle expiry). No database yet. |
+| State | In-memory sessions by default; optional PostgreSQL persistence via `DATABASE_URL` (see `docs/06-database-and-deployment.md`) |
 
 ## Repository layout
 

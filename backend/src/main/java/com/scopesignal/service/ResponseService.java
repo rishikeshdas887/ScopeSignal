@@ -21,6 +21,7 @@ import com.scopesignal.model.RequirementStatus;
 import com.scopesignal.model.ResponseAnswer;
 import com.scopesignal.model.ResponseAnswerState;
 import com.scopesignal.model.ReviewState;
+import com.scopesignal.model.ScopeEvent;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.model.SourceType;
 import com.scopesignal.validation.NormalizedSource;
@@ -50,7 +51,7 @@ public class ResponseService {
     }
 
     /** Adds one round of client answers and reconciles it against approved questions. */
-    public List<ClientResponse> addResponse(String sessionId, String responseText) {
+    public synchronized List<ClientResponse> addResponse(String sessionId, String responseText) {
         return addResponse(sessionId, responseText, null);
     }
 
@@ -58,9 +59,17 @@ public class ResponseService {
      * Adds one round of client answers. Explicit answers are mapped by stable
      * question id. Without them, only a strict numbered response is accepted.
      */
-    public List<ClientResponse> addResponse(
-            String sessionId, String responseText, List<ResponseAnswerInput> explicitAnswers) {
-        SessionState session = require(sessionId);
+    /**
+     * Builds the updated session for one client/freelancer response round without
+     * persisting it. Used when the caller must save the response together with
+     * other records in one transaction.
+     */
+    public synchronized SessionState addResponseState(
+            SessionState session, String responseText, List<ResponseAnswerInput> explicitAnswers) {
+        if (session == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND",
+                    "This analysis session was not found. It may have expired.");
+        }
         validateResponseText(responseText);
         List<ClarificationQuestion> approved = session.analysis().questions().stream()
                 .filter(ClarificationQuestion::approved)
@@ -81,15 +90,25 @@ public class ResponseService {
                 "resp-" + round, round, Instant.now().toString(), responseText, ResponseReconciler.ENGINE, reconciled);
         List<ClientResponse> updated = new ArrayList<>(existing);
         updated.add(created);
-        store.put(session.withResponses(List.copyOf(updated), Instant.now()));
-        return List.copyOf(updated);
+        Instant now = Instant.now();
+        ScopeEvent event = ScopeEvents.of(ScopeEvent.CLIENT_RESPONSE, "CLIENT_ANSWER", null, null, null, null,
+                "Client response round " + round + " received with " + reconciled.size() + " answers.");
+        return session.withResponses(List.copyOf(updated), now).withEvent(event, now);
+    }
+
+    public synchronized List<ClientResponse> addResponse(
+            String sessionId, String responseText, List<ResponseAnswerInput> explicitAnswers) {
+        SessionState session = require(sessionId);
+        SessionState updated = addResponseState(session, responseText, explicitAnswers);
+        store.put(updated);
+        return List.copyOf(updated.responses());
     }
 
     /**
      * Saves the freelancer's review of one answer: state, answer text,
      * interpretation and whether it is used in the scope brief.
      */
-    public List<ClientResponse> updateAnswer(
+    public synchronized List<ClientResponse> updateAnswer(
             String sessionId, String responseId, String answerId, AnswerUpdateRequest request) {
         SessionState session = require(sessionId);
         if (request == null) {
@@ -148,6 +167,7 @@ public class ResponseService {
 
         String appliedId = current.appliedRequirementId();
         int appliedIndex = indexOfRequirement(requirements, appliedId);
+        Requirement previous = appliedIndex >= 0 ? requirements.get(appliedIndex) : null;
 
         if (apply) {
             if (appliedIndex >= 0) {
@@ -180,7 +200,26 @@ public class ResponseService {
         AnalysisResult updatedAnalysis = new AnalysisResult(
                 old.summary(), List.copyOf(requirements), old.ambiguities(), old.missingDecisions(),
                 old.questions(), old.model(), old.generatedAt());
-        store.put(session.withAnalysisAndResponses(updatedAnalysis, List.copyOf(updatedResponses), Instant.now()));
+        ScopeEvent event;
+        if (apply && previous == null) {
+            event = ScopeEvents.of(ScopeEvent.REQUIREMENT_ADDED, "CLIENT_ANSWER", appliedId,
+                    current.questionId(), null, interpretation,
+                    "Client answer added requirement " + appliedId + ".");
+        } else if (apply && previous != null) {
+            event = ScopeEvents.of(ScopeEvent.REQUIREMENT_MODIFIED, "CLIENT_ANSWER", appliedId,
+                    current.questionId(), previous.text(), interpretation,
+                    "Client answer updated requirement " + appliedId + ".");
+        } else if (!apply && previous != null) {
+            event = ScopeEvents.of(ScopeEvent.REQUIREMENT_REMOVED, "CLIENT_ANSWER", appliedId,
+                    current.questionId(), previous.text(), null,
+                    "Client answer removed requirement " + appliedId + " from the scope.");
+        } else {
+            event = ScopeEvents.of(ScopeEvent.CLIENT_ANSWER, "CLIENT_ANSWER", null, current.questionId(),
+                    null, null, "Reviewed client answer for " + current.questionId() + " as " + state + ".");
+        }
+        Instant now = Instant.now();
+        store.put(session.withAnalysisAndResponses(updatedAnalysis, List.copyOf(updatedResponses), now)
+                .withEvent(event, now));
         return List.copyOf(updatedResponses);
     }
 

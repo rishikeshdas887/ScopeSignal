@@ -15,20 +15,24 @@ import StatusBadge from '../components/StatusBadge';
 import BriefTab from '../features/BriefTab';
 import ClarificationsTab from '../features/ClarificationsTab';
 import ResponsesTab from '../features/ResponsesTab';
+import SessionInsightsTab from '../features/SessionInsightsTab';
+import ShareTab from '../features/ShareTab';
 
 interface AnalysisPageProps {
   sessionId: string;
   navigate: (to: string) => void;
 }
 
-type TabKey = 'requirements' | 'clarifications' | 'responses' | 'brief';
+type TabKey = 'requirements' | 'clarifications' | 'responses' | 'brief' | 'share' | 'insights';
 
-const TAB_KEYS: TabKey[] = ['requirements', 'clarifications', 'responses', 'brief'];
+const TAB_KEYS: TabKey[] = ['requirements', 'clarifications', 'responses', 'brief', 'share', 'insights'];
 const TAB_IDS: Record<TabKey, string> = {
   requirements: 'tab-requirements',
   clarifications: 'tab-clarifications',
   responses: 'tab-responses',
   brief: 'tab-brief',
+  share: 'tab-share',
+  insights: 'tab-insights',
 };
 
 const STATUS_SECTIONS: { status: RequirementStatus; heading: string; hint: string }[] = [
@@ -429,10 +433,12 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
           <header className="analysis-head">
             <div>
               <p className="eyebrow">
-                {tab === 'requirements' && 'Step 1 of 4 · Requirements'}
-                {tab === 'clarifications' && 'Step 2 of 4 · Clarifications'}
-                {tab === 'responses' && 'Step 3 of 4 · Client responses'}
-                {tab === 'brief' && 'Step 4 of 4 · Scope brief'}
+                {tab === 'requirements' && 'Requirements'}
+                {tab === 'clarifications' && 'Clarifications'}
+                {tab === 'responses' && 'Client responses'}
+                {tab === 'brief' && 'Scope brief'}
+                {tab === 'share' && 'Client portal · Share questions and collect feedback'}
+                {tab === 'insights' && 'Clarity & ledger · Progress and scope history'}
               </p>
               <h1>Analysis</h1>
             </div>
@@ -471,7 +477,7 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
             </p>
           )}
 
-          <div className="tabs" role="tablist" aria-label="Analysis steps" onKeyDown={onTabListKeyDown}>
+          <div className="tabs" role="tablist" aria-label="Analysis sections" onKeyDown={onTabListKeyDown}>
             <button
               type="button"
               role="tab"
@@ -482,7 +488,7 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
               className={`tab ${tab === 'requirements' ? 'tab-active' : ''}`}
               onClick={() => setTab('requirements')}
             >
-              1 · Requirements
+              Requirements
             </button>
             <button
               type="button"
@@ -494,7 +500,7 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
               className={`tab ${tab === 'clarifications' ? 'tab-active' : ''}`}
               onClick={() => setTab('clarifications')}
             >
-              2 · Clarifications <span className="count-pill">{approvedCount}/{analysis.questions.length}</span>
+              Clarifications <span className="count-pill">{approvedCount}/{analysis.questions.length}</span>
             </button>
             <button
               type="button"
@@ -506,7 +512,7 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
               className={`tab ${tab === 'responses' ? 'tab-active' : ''}`}
               onClick={() => setTab('responses')}
             >
-              3 · Client responses{' '}
+              Client responses{' '}
               {responses.length > 0 && <span className="count-pill">{responses.length}</span>}
             </button>
             <button
@@ -519,7 +525,31 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
               className={`tab ${tab === 'brief' ? 'tab-active' : ''}`}
               onClick={() => setTab('brief')}
             >
-              4 · Scope brief
+              Scope brief
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-share"
+              aria-selected={tab === 'share'}
+              aria-controls="panel-share"
+              tabIndex={tab === 'share' ? 0 : -1}
+              className={`tab ${tab === 'share' ? 'tab-active' : ''}`}
+              onClick={() => setTab('share')}
+            >
+              Client portal
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-insights"
+              aria-selected={tab === 'insights'}
+              aria-controls="panel-insights"
+              tabIndex={tab === 'insights' ? 0 : -1}
+              className={`tab ${tab === 'insights' ? 'tab-active' : ''}`}
+              onClick={() => setTab('insights')}
+            >
+              Clarity &amp; ledger
             </button>
           </div>
 
@@ -605,6 +635,18 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
           {tab === 'brief' && (
             <div role="tabpanel" id="panel-brief" aria-labelledby="tab-brief">
               <BriefTab sessionId={session.sessionId} />
+            </div>
+          )}
+
+          {tab === 'share' && (
+            <div role="tabpanel" id="panel-share" aria-labelledby="tab-share">
+              <ShareTab session={session} />
+            </div>
+          )}
+
+          {tab === 'insights' && (
+            <div role="tabpanel" id="panel-insights" aria-labelledby="tab-insights">
+              <SessionInsightsTab sessionId={session.sessionId} />
             </div>
           )}
         </div>

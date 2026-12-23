@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,8 @@ public class GeminiAiProvider implements AiProvider {
     static final int MAX_ATTEMPTS = 3;
     static final long FIRST_RETRY_DELAY_MS = 400;
     static final long SECOND_RETRY_DELAY_MS = 1200;
+    /** A request that contains the wrapper tag cannot close the data block early. */
+    private static final Pattern CLIENT_REQUEST_CLOSE = Pattern.compile("(?i)</client_request>");
 
     private final RestClient restClient;
     private final String model;
@@ -83,7 +86,7 @@ public class GeminiAiProvider implements AiProvider {
         body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))));
         body.put("contents", List.of(Map.of(
                 "role", "user",
-                "parts", List.of(Map.of("text", "<client_request>\n" + requestText + "\n</client_request>")))));
+                "parts", List.of(Map.of("text", "<client_request>\n" + escapeWrapperTag(requestText) + "\n</client_request>")))));
         Map<String, Object> generationConfig = new LinkedHashMap<>();
         generationConfig.put("responseMimeType", "application/json");
         generationConfig.put("responseJsonSchema", schema);
@@ -133,6 +136,14 @@ public class GeminiAiProvider implements AiProvider {
             }
         }
         throw new AiUnavailableException("The AI service is busy or unavailable. Please try again shortly.");
+    }
+
+    /** Keeps untrusted request text inside the <client_request> data block. */
+    static String escapeWrapperTag(String requestText) {
+        if (requestText == null) {
+            return "";
+        }
+        return CLIENT_REQUEST_CLOSE.matcher(requestText).replaceAll("<\\\\/client_request>");
     }
 
     private String extractText(String responseBody) {

@@ -181,3 +181,49 @@ wrong token -> 403 `FORBIDDEN`. API responses also include
 sessionId, createdAt, updatedAt, originalRequest,
 analysis (AnalysisResult), responses (ClientResponse[])
 ```
+
+
+## Round 3 additions (2026-12-22)
+
+### Invitation
+```
+id                UUID string
+sessionId         analysis session id
+tokenHash         SHA-256 of the 256-bit invitation token (raw token is never stored)
+createdAt, expiresAt
+status            ACTIVE | COMPLETED (stored) ; EXPIRED is derived from expiresAt
+respondedAt       timestamp or null
+feedbackRequested, feedbackSubmittedAt, briefPublishedAt
+```
+
+### ScopeEvent
+```
+id, type, timestamp, sourceCategory, requirementId, questionId,
+previousValue, newValue, description
+```
+Types: `ORIGINAL_SCOPE`, `ORIGINAL_REQUIREMENT`, `REQUIREMENT_MODIFIED`, `REQUIREMENT_ADDED`,
+`REQUIREMENT_REMOVED`, `CLIENT_RESPONSE`, `CLIENT_ANSWER`, `FREELANCER_EDIT`,
+`CLARIFICATION_ACCEPTED`, `REQUIREMENT_REJECTED`, `UNRESOLVED_DECISION`, `BRIEF_EDITED`.
+
+### Feedback
+```
+id, invitationId (unique), sessionId,
+clarityRating, usefulnessRating, accuracyRating, overallRating (1-5),
+comment (optional), consentPublic, moderated, createdAt
+```
+No identity fields exist.
+
+### Client portal view
+`GET /api/client/{token}` returns status, expiresAt, introduction, projectTitle,
+approved `questions` (id, text, priority, answerType, options, allowOther, allowNotDecided, order),
+alreadyResponded, published `brief` (or null), feedbackRequested, feedbackSubmitted, privacyNotice.
+`GET /api/analyses/{id}/insights` returns counts per answer state, resolution rate,
+remaining decisions, timeline events and reconstructed scope versions.
+
+### Satisfaction summary
+`GET /api/insights/satisfaction` returns `sufficient`, `submissionCount`, `threshold`,
+`message`, `label`, and only when sufficient: `overallAverage`, per-dimension `averages`,
+`distribution` (1-5), `trend` by UTC date, and anonymised moderated `comments`.
+`reviews` (`comment`, `overallRating`, `createdAt`) lists anonymised comments from clients who
+gave consent to public display. Reviews appear at once, without waiting for the statistics
+threshold or moderation, and contain no ids.

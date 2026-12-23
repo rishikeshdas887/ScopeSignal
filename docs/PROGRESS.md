@@ -2,6 +2,42 @@
 
 Newest entry on top. Keep entries short and factual.
 
+## Round 3 extension: portal, analytics, ledger, persistence (2026-12-22)
+- Scope: engineering extension of the existing app. Cold-start fix kept and improved.
+- Cold start: frontend now waits on `GET /api/health` with bounded retries (2s, 3s, 5s,
+  8s, 12s, 15s) and shows wake/analysis states. POST `/api/analyses` is sent once and is
+  never retried. GET requests retry only network failures and bare 502/503/504 gateway
+  responses. JSON application errors (AI_TIMEOUT, VALIDATION_FAILED, RATE_LIMITED,
+  FORBIDDEN) are never retried. Duplicate clicks are blocked; unmount aborts pending work.
+  `frontend/vercel.json` adds SPA rewrites so `/analysis/<id>`, `/client/<token>` and
+  `/insights` work on refresh.
+- Persistence: new `SessionRepository` boundary with in-memory and PostgreSQL (JDBC +
+  HikariCP) implementations. Schema migration `db/migration/V1__init.sql` creates
+  `sessions`, `invitations`, `feedback` and `schema_migrations`. Sessions store a JSON
+  snapshot (analysis, brief, edits, responses, scope events); tokens are stored only as
+  SHA-256 hashes; feedback is unique per invitation at the database level. When
+  `DATABASE_URL` is unset the app runs in memory and `/api/health` reports
+  `"persistence":"memory"`. Invalid database config fails at startup with a clear error.
+  PostgreSQL execution has not yet been verified against a live database (none configured).
+- Client portal: freelancer creates/revokes expiring invitations per analysis and can
+  publish the brief and request feedback. Public page `/client/:token` shows approved
+  questions only, submits answers through the existing rule reconciler, shows the
+  published brief and optional anonymous feedback. Portal tokens are 256-bit random
+  values, stored hashed, scoped to one analysis, and cannot access the session API.
+- Clarity and satisfaction analytics: resolution rate counts only fully answered approved
+  questions. `/insights` shows anonymous aggregate ratings with a threshold of 5
+  submissions, rating distribution, trend chart, and moderated consented comments.
+  Comments are anonymised (email, URL, phone, handle removal). No AI-generated ratings.
+- Scope ledger: every analysis records scope events (original scope/requirements,
+  unresolved decisions, requirement edits, client responses/reviewed answers, brief edits).
+  Clarity & ledger tab shows the timeline and reconstructs versions for comparison.
+- UI: new Workspace hero copy, top navigation, client portal, share tab, clarity/ledger
+  tab, public insights dashboard with custom SVG chart, responsive rules and reduced-motion
+  support. Existing visual identity (warm off-white, deep teal, white cards) is kept.
+- Tests: backend 158 tests pass; frontend 63 tests pass; production build passes.
+- Not deployed in this pass. PostgreSQL persistence awaits a free database configuration.
+- Not committed or pushed.
+
 ## Production hardening (Phase 2) (2026-12-20)
 - Scope: 10-item hardening pass. No Round 3 features. No commit or push.
 - Session security: `SessionTokens` generates UUIDv4 session ids and 256-bit

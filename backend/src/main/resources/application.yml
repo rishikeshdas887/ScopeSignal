@@ -1,6 +1,9 @@
 spring:
   application:
     name: scopesignal-backend
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
   web:
     resources:
       add-mappings: false
@@ -19,6 +22,16 @@ scopesignal:
     read-timeout-ms: ${GEMINI_READ_TIMEOUT_MS:30000}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  database:
+    # Leave DATABASE_URL empty to run in memory (local development and tests).
+    # Set DATABASE_URL (postgresql://...) to persist sessions, invitations and feedback.
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USERNAME:}
+    password: ${DATABASE_PASSWORD:}
+    pool-size: ${DATABASE_POOL_SIZE:3}
+  feedback:
+    public-threshold: ${FEEDBACK_PUBLIC_THRESHOLD:5}
+    moderation-key: ${FEEDBACK_MODERATION_KEY:}
   limits:
     request-min-chars: 100
     request-max-chars: 20000

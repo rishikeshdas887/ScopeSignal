@@ -26,6 +26,7 @@ import com.scopesignal.model.ResponseAnswer;
 import com.scopesignal.model.ResponseAnswerState;
 import com.scopesignal.model.ReviewState;
 import com.scopesignal.model.ScopeBrief;
+import com.scopesignal.model.ScopeEvent;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.model.SourceType;
 import com.scopesignal.validation.DesignReferences;
@@ -76,7 +77,7 @@ public class BriefService {
         this.store = store;
     }
 
-    public ScopeBrief getBrief(String sessionId) {
+    public synchronized ScopeBrief getBrief(String sessionId) {
         SessionState session = require(sessionId);
         if (session.brief() != null) {
             return session.brief();
@@ -87,7 +88,7 @@ public class BriefService {
     }
 
     /** Rebuilds the whole brief from current accepted data. Freelancer edits are dropped on purpose. */
-    public ScopeBrief regenerate(String sessionId) {
+    public synchronized ScopeBrief regenerate(String sessionId) {
         SessionState session = require(sessionId);
         ScopeBrief composed = compose(session);
         store.put(session.withBriefAndEdits(composed, null, Instant.now()));
@@ -98,7 +99,7 @@ public class BriefService {
      * Saves freelancer edits. Fields that differ from the generated brief are kept
      * as manual edits. Checklist, history and disclaimer stay server-controlled.
      */
-    public ScopeBrief update(String sessionId, BriefUpdateRequest request) {
+    public synchronized ScopeBrief update(String sessionId, BriefUpdateRequest request) {
         SessionState session = require(sessionId);
         if (request == null) {
             throw invalid("brief", "Send the brief fields to save.");
@@ -155,12 +156,16 @@ public class BriefService {
                 Set.copyOf(edited), title, objective, deliverables, features, constraints, dates,
                 clientResp, devResp, acceptance, unresolved, toBeConfirmed);
         ScopeBrief updated = applyEdits(base, edits);
-        store.put(session.withBriefAndEdits(updated, edits, Instant.now()));
+        Instant now = Instant.now();
+        ScopeEvent event = edited.isEmpty() ? null : ScopeEvents.of(ScopeEvent.BRIEF_EDITED,
+                "FREELANCER_EDIT", null, null, null, String.join(", ", edited),
+                "Brief sections edited by the freelancer: " + String.join(", ", edited) + ".");
+        store.put(session.withBriefAndEdits(updated, edits, now).withEvent(event, now));
         return updated;
     }
 
     /** Returns the Markdown export and records the export time. Manual edits are kept. */
-    public String exportMarkdown(String sessionId) {
+    public synchronized String exportMarkdown(String sessionId) {
         SessionState session = require(sessionId);
         ScopeBrief current = session.brief() != null
                 ? session.brief()

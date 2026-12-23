@@ -24,4 +24,15 @@ services:
         value: "30000"
       - key: RATE_LIMIT_TRUST_FORWARDED_HEADERS
         value: "false"
+      # Optional PostgreSQL persistence. Leave unset to run in memory (not permanent).
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: FEEDBACK_PUBLIC_THRESHOLD
+        value: "5"
+      - key: FEEDBACK_MODERATION_KEY
+        sync: false
       # Render sets PORT automatically; do not override it.

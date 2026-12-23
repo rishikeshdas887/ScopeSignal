@@ -1,35 +1,66 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ApiError,
-  LAST_SESSION_KEY,
   REQUEST_MAX_CHARS,
   REQUEST_MIN_CHARS,
   analyzeRequest,
+  getLastSessionId,
+  rememberLastSessionId,
   rememberSessionToken,
+  waitForBackend,
 } from '../api/client';
 import { SAMPLE_REQUEST } from '../sampleRequest';
+import VaseBloom, { type VaseResult } from '../components/VaseBloom';
 
 interface WorkspacePageProps {
   navigate: (to: string) => void;
 }
 
+type Phase = 'idle' | 'connecting' | 'analysing' | 'complete';
+
+const COMPLETE_DELAY_MS = 2400;
+
 export default function WorkspacePage({ navigate }: WorkspacePageProps) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [vaseResult, setVaseResult] = useState<VaseResult | null>(null);
+  const [completedSessionId, setCompletedSessionId] = useState<string | null>(null);
   const [lastSessionId, setLastSessionId] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const controllerRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    setLastSessionId(sessionStorage.getItem(LAST_SESSION_KEY));
+    setLastSessionId(getLastSessionId());
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      controllerRef.current?.abort();
+    };
   }, []);
 
+  useEffect(() => {
+    if (phase !== 'complete' || !completedSessionId) {
+      return;
+    }
+    // Let the Vase bloom finish before opening the created analysis.
+    const timer = window.setTimeout(() => {
+      if (mountedRef.current) {
+        navigate(`/analysis/${completedSessionId}`);
+      }
+    }, COMPLETE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase, completedSessionId, navigate]);
+
+  const loading = phase !== 'idle';
   const trimmedLength = text.trim().length;
   const tooShort = trimmedLength > 0 && trimmedLength < REQUEST_MIN_CHARS;
   const tooLong = text.length > REQUEST_MAX_CHARS;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (loading) {
+    if (submittingRef.current) {
       return;
     }
     if (trimmedLength === 0) {
@@ -45,46 +76,104 @@ export default function WorkspacePage({ navigate }: WorkspacePageProps) {
       return;
     }
 
+    submittingRef.current = true;
     setError(null);
-    setLoading(true);
+    setVaseResult(null);
+    setCompletedSessionId(null);
+    setPhase('connecting');
+    const controller = new AbortController();
+    controllerRef.current = controller;
     try {
-      const created = await analyzeRequest(text);
+      // Safe GET retries wake a sleeping server before the single POST is sent.
+      await waitForBackend(controller.signal);
+      if (controller.signal.aborted || !mountedRef.current) {
+        return;
+      }
+      setPhase('analysing');
+      const created = await analyzeRequest(text, controller.signal);
+      if (controller.signal.aborted || !mountedRef.current) {
+        return;
+      }
       const sessionId = created.session.sessionId;
       // The access token is returned only here. Keep it in this tab; the URL has only the id.
       rememberSessionToken(sessionId, created.accessToken);
-      sessionStorage.setItem(LAST_SESSION_KEY, sessionId);
-      navigate(`/analysis/${sessionId}`);
+      rememberLastSessionId(sessionId);
+      setVaseResult({
+        requirements: created.session.analysis.requirements.length,
+        questions: created.session.analysis.questions.length,
+      });
+      setCompletedSessionId(sessionId);
+      setPhase('complete');
+      controllerRef.current = null;
+      submittingRef.current = false;
     } catch (e) {
+      // Cancel and unmount abort the request without changing state.
+      if (controller.signal.aborted || !mountedRef.current || (e instanceof ApiError && e.code === 'ABORTED')) {
+        return;
+      }
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      setPhase('idle');
     } finally {
-      setLoading(false);
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+        submittingRef.current = false;
+      }
+    }
+  }
+
+  function cancelAnalysis() {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    submittingRef.current = false;
+    if (mountedRef.current) {
+      setPhase('idle');
+    }
+  }
+
+  function openCompletedAnalysis() {
+    if (completedSessionId && mountedRef.current) {
+      navigate(`/analysis/${completedSessionId}`);
     }
   }
 
   return (
     <main className="page workspace">
       <section className="hero">
-        <h1>Turn a vague request into a clear scope.</h1>
+        <span className="eyebrow">Scope clarification workspace</span>
+        <h1>Turn vague requests into clear scope.</h1>
         <p className="lede">
-          ScopeSignal separates what the client stated, what is unclear and what is missing. Every claim
-          keeps a link to the original text, and nothing becomes a confirmed requirement without review.
+          Understand what is confirmed, uncover what is missing, and resolve uncertainty before development
+          begins. Every claim keeps a link to the original text, and nothing becomes a confirmed requirement
+          without review.
         </p>
         <ol className="steps">
           <li>
-            <strong>Paste</strong> the client request exactly as you received it.
+            <span className="step-num">1</span>
+            <span>
+              <strong>Paste</strong> the client request exactly as you received it.
+            </span>
           </li>
           <li>
-            <strong>Review</strong> the confirmed, unclear and missing items with their evidence.
+            <span className="step-num">2</span>
+            <span>
+              <strong>Review</strong> confirmed, unclear and missing items with their evidence.
+            </span>
           </li>
           <li>
-            <strong>Clarify</strong> with focused questions and build an evidence-backed brief.
+            <span className="step-num">3</span>
+            <span>
+              <strong>Clarify</strong> with focused questions, a client portal and an evidence-backed brief.
+            </span>
           </li>
         </ol>
       </section>
 
       <section className="card request-card" aria-labelledby="request-heading">
         <div className="card-head">
-          <h2 id="request-heading">Client project request</h2>
+          <div>
+            <h2 id="request-heading">Client project request</h2>
+            <p className="panel-hint">The original request stays unchanged as the source of evidence.</p>
+          </div>
           <button
             type="button"
             className="btn btn-ghost"
@@ -134,13 +223,8 @@ export default function WorkspacePage({ navigate }: WorkspacePageProps) {
 
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Analysing…' : 'Analyse request'}
+              {phase === 'idle' ? 'Analyse request' : 'Please wait…'}
             </button>
-            {loading && (
-              <span role="status" aria-live="polite" className="loading-note">
-                Reading the request and checking each claim against the source…
-              </span>
-            )}
             {lastSessionId && !loading && (
               <button
                 type="button"
@@ -158,6 +242,15 @@ export default function WorkspacePage({ navigate }: WorkspacePageProps) {
           configured. Do not paste secrets or passwords.
         </p>
       </section>
+
+      {phase !== 'idle' && (
+        <VaseBloom
+          stage={phase}
+          result={vaseResult}
+          onCancel={cancelAnalysis}
+          onDone={openCompletedAnalysis}
+        />
+      )}
     </main>
   );
 }

@@ -17,6 +17,7 @@ import com.scopesignal.model.AnalysisResult;
 import com.scopesignal.model.AnswerType;
 import com.scopesignal.model.ClarificationQuestion;
 import com.scopesignal.model.Priority;
+import com.scopesignal.model.ScopeEvent;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.web.dto.QuestionInput;
 
@@ -38,7 +39,7 @@ public class QuestionService {
         this.store = store;
     }
 
-    public List<ClarificationQuestion> replaceQuestions(String sessionId, List<QuestionInput> inputs) {
+    public synchronized List<ClarificationQuestion> replaceQuestions(String sessionId, List<QuestionInput> inputs) {
         SessionState session = require(sessionId);
         if (inputs == null) {
             throw invalid("questions", "Send a questions list.");
@@ -135,10 +136,15 @@ public class QuestionService {
                     q.approved(), q.origin(), n));
             n++;
         }
-        return storeAnalysis(session, List.copyOf(saved));
+        long approvedCount = saved.stream().filter(ClarificationQuestion::approved).count();
+        ScopeEvent event = ScopeEvents.of(
+                approvedCount > 0 ? ScopeEvent.CLARIFICATION_ACCEPTED : ScopeEvent.FREELANCER_EDIT,
+                "FREELANCER", null, null, null, null,
+                "Question list updated: " + saved.size() + " questions, " + approvedCount + " approved.");
+        return storeAnalysis(session, List.copyOf(saved), event);
     }
 
-    public List<ClarificationQuestion> approveAll(String sessionId) {
+    public synchronized List<ClarificationQuestion> approveAll(String sessionId) {
         SessionState session = require(sessionId);
         List<ClarificationQuestion> approved = session.analysis().questions().stream()
                 .map(q -> new ClarificationQuestion(
@@ -146,15 +152,20 @@ public class QuestionService {
                         q.options(), q.allowOther(), q.allowNotDecided(), q.relatedRequirementIds(),
                         true, q.origin(), q.order()))
                 .toList();
-        return storeAnalysis(session, approved);
+        long approvedCount = approved.stream().filter(ClarificationQuestion::approved).count();
+        ScopeEvent event = ScopeEvents.of(ScopeEvent.CLARIFICATION_ACCEPTED, "FREELANCER", null, null, null,
+                null, "Questions approved for the client: " + approvedCount + ".");
+        return storeAnalysis(session, approved, event);
     }
 
-    private List<ClarificationQuestion> storeAnalysis(SessionState session, List<ClarificationQuestion> questions) {
+    private List<ClarificationQuestion> storeAnalysis(SessionState session, List<ClarificationQuestion> questions,
+                                                      ScopeEvent event) {
         AnalysisResult old = session.analysis();
         AnalysisResult updated = new AnalysisResult(
                 old.summary(), old.requirements(), old.ambiguities(), old.missingDecisions(), questions,
                 old.model(), old.generatedAt());
-        store.put(session.withAnalysis(updated, Instant.now()));
+        Instant now = Instant.now();
+        store.put(session.withAnalysis(updated, now).withEvent(event, now));
         return questions;
     }
 

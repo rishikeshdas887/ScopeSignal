@@ -71,7 +71,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equalsIgnoreCase(method)) {
             return true;
         }
-        String path = request.getRequestURI();
+        // Strip matrix parameters (;name=value) so path variants cannot move a
+        // request into a weaker rate-limit bucket.
+        String path = stripMatrixParams(request.getRequestURI());
         if (path == null || !path.startsWith("/api/") || path.equals("/api/health")) {
             return true;
         }
@@ -82,6 +84,15 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             enforce("analysis:" + client, analysisLimit, analysisWindow);
         } else {
             enforce("client:" + client, clientLimit, clientWindow);
+        }
+        if (path.startsWith("/api/client/") && !"GET".equalsIgnoreCase(method)
+                && !"HEAD".equalsIgnoreCase(method)) {
+            enforce("portal:" + client, 30, Duration.ofSeconds(60));
+        }
+        if ("POST".equalsIgnoreCase(method) && path.startsWith("/api/insights/feedback/")
+                && path.endsWith("/moderation")) {
+            // Slow down guessing of the moderation key.
+            enforce("moderation:" + client, 10, Duration.ofSeconds(60));
         }
         String sessionId = SessionAccessInterceptor.sessionId(request);
         boolean sessionWrite = !createAnalysis && sessionId != null
@@ -97,6 +108,28 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (!decision.allowed()) {
             throw new RateLimitedException(decision.retryAfterSeconds());
         }
+    }
+
+    static String stripMatrixParams(String path) {
+        if (path == null || path.indexOf(';') < 0) {
+            return path;
+        }
+        StringBuilder clean = new StringBuilder(path.length());
+        boolean inParam = false;
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (inParam) {
+                if (c == '/') {
+                    inParam = false;
+                    clean.append(c);
+                }
+            } else if (c == ';') {
+                inParam = true;
+            } else {
+                clean.append(c);
+            }
+        }
+        return clean.toString();
     }
 
     private String clientKey(HttpServletRequest request) {

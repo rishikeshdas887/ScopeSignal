@@ -20,9 +20,9 @@ import com.scopesignal.model.SessionState;
 import com.scopesignal.model.SessionView;
 import com.scopesignal.validation.EvidenceValidator;
 
-class AnalysisServiceTest {
+public class AnalysisServiceTest {
 
-    static final String SAMPLE =
+    public static final String SAMPLE =
             "Hi, we need a modern five-page website built quickly for our small consulting business. "
                     + "The client will provide the content. We want it to look professional and attractive so visitors trust us.";
 
@@ -30,7 +30,7 @@ class AnalysisServiceTest {
         return serviceWithStore(provider, new SessionStore());
     }
 
-    static AnalysisService serviceWithStore(AiProvider provider, SessionStore store) {
+    public static AnalysisService serviceWithStore(AiProvider provider, SessionStore store) {
         return new AnalysisService(provider, new AiOutputParser(), new EvidenceValidator(),
                 new AmbiguityDetector(), new MissingDecisionAnalyzer(), new QuestionBuilder(), store, 100, 20000);
     }

@@ -27,7 +27,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * counted while they are read and stopped at the same limit.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class RequestSizeFilter extends OncePerRequestFilter {
 
     static final long MAX_BODY_BYTES = 64 * 1024;

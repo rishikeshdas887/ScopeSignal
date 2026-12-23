@@ -123,3 +123,38 @@ styles/      tokens.css, base.css
 - >= 1024 px: original request panel pinned on the left (36%), workspace right.
 - < 1024 px: single column, original request in a collapsible panel at the top.
 - Question cards and requirement cards stack to full width on small screens.
+
+
+## Round 3 routes and states
+
+- Role gate (`/` on a fresh visit): asks "Are you a freelancer or a client?". The
+  Freelancer card uses the copy "Create a clear project scope from your client's request and
+  invite them to resolve missing details." and lists the steps: analyse the request, review
+  requirements and approve questions, create and share the link in the Client portal tab,
+  then review client responses before applying them. The Client card uses the copy "Open the
+  invitation shared by your freelancer, answer clarification questions and review the agreed
+  scope." It opens `/client`, where the invitation link or code can be pasted. Invitation
+  links (`/client/:token`) load the portal at once and skip the role gate. Clients cannot
+  open analysis pages or create invitation links: a client who opens another address is sent
+  back to `/client`. The role gate's "Read client reviews" link does not choose a role; `/`
+  asks the role question again after it.
+- Workspace (`/` after choosing Freelancer): hero copy "Turn vague requests into clear scope."
+  Submit flow shows "Connecting to ScopeSignal… The analysis engine may need a moment to wake
+  up." then "ScopeSignal is ready. Analysing your request…". The analysis POST is sent once.
+  The Vase dialog opens as soon as Analyse request is clicked.
+- Analysis workspace (`/analysis/:sessionId`): adds tabs "5 · Client portal" and
+  "6 · Clarity & ledger". Share tab previews approved questions, creates expiring links,
+  revokes links, and can publish the brief and request feedback. Clarity & ledger shows
+  resolution rate, answer status bars, remaining decisions, event timeline and version diff.
+- Client portal (`/client/:token`): no account, registration or login. Guided cards, progress
+  bar, accessible answer controls, acknowledgement, published brief with "Still open" items,
+  optional four-part star feedback with an unchecked public-comment consent checkbox and
+  privacy notice. Only approved questions and the published brief are shown. A missing link
+  shows "This invitation cannot be opened", an expired link shows "This invitation has
+  expired", and a revoked link shows "This invitation was revoked". Each closed state offers
+  "Open another invitation" and does not show the question form.
+- Insights (`/insights`): shows the threshold message below 5 submissions; above it shows
+  aggregate KPIs, rating distribution and an accessible SVG trend chart with table fallback.
+  The Client reviews section shows consented anonymous reviews as Palimpsest cards (a
+  watercolour wash sweeps across and the next review appears behind it), even below the
+  threshold. No placeholder data is shown.

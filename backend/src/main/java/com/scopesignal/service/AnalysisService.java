@@ -1,6 +1,7 @@
 package com.scopesignal.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -19,6 +20,7 @@ import com.scopesignal.model.ClarificationQuestion;
 import com.scopesignal.model.CreatedAnalysis;
 import com.scopesignal.model.MissingDecision;
 import com.scopesignal.model.Requirement;
+import com.scopesignal.model.ScopeEvent;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.model.SessionView;
 import com.scopesignal.security.SessionTokens;
@@ -89,8 +91,22 @@ public class AnalysisService {
 
         String sessionId = SessionTokens.newSessionId();
         String accessToken = SessionTokens.newAccessToken();
-        SessionState state = new SessionState(sessionId, Instant.now(), requestText, result,
-                SessionTokens.hashToken(accessToken));
+        Instant now = Instant.now();
+        List<ScopeEvent> events = new ArrayList<>();
+        events.add(ScopeEvents.of(ScopeEvent.ORIGINAL_SCOPE, "ORIGINAL_REQUEST", null, null, null, null,
+                "Original scope captured with " + requirements.size() + " requirements and "
+                        + missing.size() + " missing decisions."));
+        for (Requirement requirement : requirements) {
+            events.add(ScopeEvents.of(ScopeEvent.ORIGINAL_REQUIREMENT, "ORIGINAL_REQUEST",
+                    requirement.id(), null, null, requirement.text(),
+                    "Original requirement: " + requirement.text()));
+        }
+        for (MissingDecision decision : missing) {
+            events.add(ScopeEvents.of(ScopeEvent.UNRESOLVED_DECISION, "ORIGINAL_REQUEST", null, null, null, null,
+                    "Remaining unresolved decision: " + decision.description()));
+        }
+        SessionState state = new SessionState(sessionId, now, now, requestText, result, null,
+                SessionTokens.hashToken(accessToken), List.of(), null, events);
         store.put(state);
         // The raw access token is returned only in this create response.
         return new CreatedAnalysis(toView(state), accessToken);
