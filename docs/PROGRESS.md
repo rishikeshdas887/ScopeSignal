@@ -2,6 +2,46 @@
 
 Newest entry on top. Keep entries short and factual.
 
+## Round 2 completion, live deployment and review page fix (2026-12-24)
+- Live product: https://scope-signal-gray.vercel.app (frontend) and
+  https://scopesignal-backend.onrender.com (backend). Public repo:
+  https://github.com/rishikeshdas887/ScopeSignal. Both auto-deploy from `main`
+  (commits `47ebf0a` then `2f4fb03`).
+- Persistence: Render free PostgreSQL 16.16 (`scopesignal-db`, Singapore, expires
+  2027-01-22 22:09 UTC) wired through Render env `DATABASE_URL` (internal), pool 3,
+  threshold 5. `/api/health` returns `persistence: postgres`, `aiMode: gemini`.
+  Session, edited requirement, two client responses and follow-up draft survived a
+  Render restart; migrations V1 and V2 (session version) applied.
+- Client reviews restoration: the review UI (Palimpsest cards on `/insights`) existed
+  locally but production was serving an older commit; after redeploying, a real bug was
+  found: `InsightsService.publicReviews` also required `moderated`, which new feedback
+  never sets, so consented reviews could never appear. Fixed so consented, anonymised
+  reviews appear immediately while aggregate comments still need moderation. Added
+  `/reviews` alias, prominent "Read client reviews" CTA under the role-gate question,
+  "Read client reviews" button after client feedback, backend pre-warm on load and
+  wake-time copy on the reviews page.
+- Live verification (fresh private context, 24 Dec): `/` loaded in ~1.47 s, health
+  pre-warm 200, **Read client reviews** at y=307 of 900 (mobile y=286, no horizontal
+  overflow), click -> `/reviews` in ~1.25 s, direct reload works, honest empty review
+  state with 1/5 feedback submissions, 0 console/HTTP errors. Earlier full live E2E
+  (sample request, real Gemini analysis, edits, 6 questions, invitation, mobile portal,
+  draft restore, submission, brief download, ledger) passed with 0 errors.
+- Local end-to-end review demo (local PostgreSQL + mock AI + synthetic test data):
+  client submits 5-star feedback with public consent -> "Read client reviews →" ->
+  `/reviews` shows the review immediately as an anonymised Palimpsest card -> reload
+  keeps it; 0 errors. No fake review was seeded in production.
+- Tests: backend 179 tests / 30 classes pass (local PostgreSQL, 0 skipped); frontend
+  78 tests / 11 files pass; production build passes.
+- Scans: OSV querybatch on 84 Maven packages -> 0 advisories; OSV Scanner 2.8.1 on
+  frontend 139 packages -> 0; `npm audit` -> 0. Base image (Trivy) scan incomplete.
+- Screenshots and PDF: live screenshots in `docs/round2/screenshots/`; 12-page
+  `ScopeSignal_Round2_Submission_SpeedVigilant.pdf` generated from
+  `docs/round2/round2-submission.html`.
+- Residual limitations: Render cold start (30–60 s), free PostgreSQL expiry 2027-01-22,
+  sessions expire after 2 h idle, base image scan incomplete, Google Drive/Form upload
+  needs the user's Google account.
+
+
 ## Round 3 extension: portal, analytics, ledger, persistence (2026-12-22)
 - Scope: engineering extension of the existing app. Cold-start fix kept and improved.
 - Cold start: frontend now waits on `GET /api/health` with bounded retries (2s, 3s, 5s,

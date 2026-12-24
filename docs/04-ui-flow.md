@@ -136,8 +136,10 @@ styles/      tokens.css, base.css
   scope." It opens `/client`, where the invitation link or code can be pasted. Invitation
   links (`/client/:token`) load the portal at once and skip the role gate. Clients cannot
   open analysis pages or create invitation links: a client who opens another address is sent
-  back to `/client`. The role gate's "Read client reviews" link does not choose a role; `/`
-  asks the role question again after it.
+  back to `/client`. The role gate's prominent **Read client reviews →** button sits under the
+  question, above the role cards; it does not choose a role. It opens `/reviews`, and `/`
+  asks the role question again after the visitor clicks "New analysis". The app pre-warms
+  `/api/health` on load so a sleeping free backend starts during the first screen.
 - Workspace (`/` after choosing Freelancer): hero copy "Turn vague requests into clear scope."
   Submit flow shows "Connecting to ScopeSignal… The analysis engine may need a moment to wake
   up." then "ScopeSignal is ready. Analysing your request…". The analysis POST is sent once.
@@ -153,8 +155,11 @@ styles/      tokens.css, base.css
   shows "This invitation cannot be opened", an expired link shows "This invitation has
   expired", and a revoked link shows "This invitation was revoked". Each closed state offers
   "Open another invitation" and does not show the question form.
-- Insights (`/insights`): shows the threshold message below 5 submissions; above it shows
-  aggregate KPIs, rating distribution and an accessible SVG trend chart with table fallback.
-  The Client reviews section shows consented anonymous reviews as Palimpsest cards (a
-  watercolour wash sweeps across and the next review appears behind it), even below the
-  threshold. No placeholder data is shown.
+- Client reviews and insights (`/reviews`, alias `/insights`): first shows the **Client
+  reviews** section with consented anonymous reviews as Palimpsest cards (a watercolour wash
+  sweeps across and the next review appears behind it), even below the statistics threshold.
+  Below it, the page shows the honest threshold message (under 5 submissions) or aggregate
+  KPIs, rating distribution and an accessible SVG trend chart with table fallback. While the
+  free backend wakes, the page says loading can take 30–60 seconds and retries GET requests
+  by itself. After a client sends feedback, the portal shows a **Read client reviews →**
+  button. No placeholder reviews are shown.

@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ScopeSignal — Round 2 Submission — Team SpeedVigilant</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body {
+    font-family: "DejaVu Sans", Arial, Helvetica, sans-serif;
+    color: #1f2a28; font-size: 8.6pt; line-height: 1.37;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm; height: 297mm; padding: 11mm 12mm 11mm;
+    position: relative; overflow: hidden; page-break-after: always;
+    background: #fbf8f2;
+  }
+  .page:last-child { page-break-after: auto; }
+  .pnum { position: absolute; right: 12mm; bottom: 5.5mm; font-size: 7pt; color: #7c847f; letter-spacing: .06em; }
+  .prun { position: absolute; left: 12mm; bottom: 5.5mm; font-size: 7pt; color: #7c847f; letter-spacing: .05em; }
+  h1, h2, h3, h4 { font-family: Georgia, "DejaVu Serif", serif; color: #102f2b; margin: 0; }
+  h2.ptitle { font-size: 22pt; line-height: 1.08; margin: 0 0 1.6mm; letter-spacing: -.01em; }
+  .kicker { display: inline-block; background: #e2f1ec; color: #0e5a52; border: 1px solid #bfded5;
+    border-radius: 20px; padding: .8mm 3mm; font-size: 6.8pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .lead { color: #4e5b57; font-size: 9.2pt; margin: 0 0 3.5mm; max-width: 175mm; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3.2mm; }
+  .card { background: #fff; border: 1px solid #e1d9cb; border-radius: 3mm; padding: 3.4mm 4mm; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+  .card.sand { background: #f4ede1; border-color: #e3d6c2; }
+  .card.teal { background: #0e5a52; border-color: #0b4a43; color: #f2f7f5; }
+  .card.teal h3, .card.teal h4 { color: #fff; }
+  .card h3 { font-size: 11.2pt; margin-bottom: 1.4mm; }
+  .card h4 { font-size: 9.4pt; margin-bottom: 1mm; }
+  .muted { color: #5d6965; }
+  .small { font-size: 7.5pt; line-height: 1.33; }
+  .tiny { font-size: 6.8pt; line-height: 1.3; color: #66716d; }
+  ul { margin: 1mm 0 0; padding-left: 4.2mm; }
+  li { margin-bottom: .9mm; }
+  p { margin: 0 0 1.8mm; }
+  strong { color: #102f2b; }
+  .tag { display: inline-block; border-radius: 10px; padding: .3mm 2mm; font-size: 6.6pt; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+  .ok { background: #e0f0e8; color: #1b5e46; }
+  .partial { background: #fdf0d5; color: #8a5a10; }
+  .planned { background: #e5e9f7; color: #34457f; }
+  .miss { background: #f7e1dc; color: #8d3527; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 1.2mm 1.6mm; border-bottom: 1px solid #e4dccf; }
+  th { font-size: 7pt; text-transform: uppercase; letter-spacing: .06em; color: #5d6965; border-bottom: 1.2px solid #cfc5b5; }
+  td { font-size: 7.7pt; line-height: 1.32; }
+  .shot { width: 100%; border-radius: 2mm; border: 1px solid #d9cfbf; display: block; background: #f0e8da; }
+  figure { margin: 0; }
+  figcaption { font-size: 6.8pt; color: #596560; margin-top: 1mm; line-height: 1.28; }
+  .imgbox { overflow: hidden; border-radius: 2mm; border: 1px solid #d9cfbf; background: #f0e8da; }
+  .imgbox img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .imgbox.contain { background: #efe6d7; display: flex; align-items: center; justify-content: center; }
+  .imgbox.contain img { object-fit: contain; width: auto; height: 100%; }
+  .hr { height: 1px; background: #dfd6c7; margin: 3mm 0; }
+  .statrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4mm; }
+  .stat { background: #fff; border: 1px solid #e1d8c9; border-radius: 2.4mm; padding: 2.4mm 2.8mm; }
+  .stat b { display: block; font-family: Georgia, serif; font-size: 15pt; color: #0e5a52; line-height: 1.1; }
+  .stat span { font-size: 6.9pt; color: #5d6965; display: block; margin-top: .7mm; line-height: 1.25; }
+  .callout { border-left: 2.4mm solid #d9773b; background: #fbf0e4; padding: 2.6mm 3.4mm; border-radius: 0 2mm 2mm 0; }
+  .callout.teal { border-left-color: #0e5a52; background: #e8f2ee; }
+  .health { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 7pt; background: #102f2b; color: #d9f2e8; border-radius: 1.8mm; padding: 2mm 2.6mm; white-space: pre-wrap; word-break: break-all; }
+  .cover { background: radial-gradient(circle at 83% 5%, #f3c99d 0, #f3c99d 17%, transparent 17.3%),
+                      radial-gradient(circle at 88% 11%, #e9ad7a 0, #e9ad7a 23%, transparent 23.3%),
+                      linear-gradient(135deg, #fbf6ee 0%, #f7efe2 55%, #f2e5d2 100%); }
+  .cover .brand { display: flex; justify-content: space-between; align-items: center; font-size: 7.4pt; letter-spacing: .14em; text-transform: uppercase; color: #0e5a52; font-weight: 700; }
+  .cover .brand .dot { display: inline-block; width: 2.6mm; height: 2.6mm; border-radius: 50%; background: #0e5a52; margin-right: 1.6mm; vertical-align: -0.2mm; }
+  .cover h1 { font-size: 54pt; line-height: .98; letter-spacing: -.025em; margin: 13mm 0 2.6mm; }
+  .cover .sub { font-family: Georgia, serif; font-size: 16.5pt; color: #0e5a52; margin-bottom: 2.5mm; }
+  .cover .tagline { font-size: 9.6pt; color: #4f5c57; max-width: 140mm; margin-bottom: 5.5mm; }
+  .cover .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8mm 5mm; background: rgba(255,255,255,.82); border: 1px solid #e2d6c4; border-radius: 3mm; padding: 3.8mm 4.2mm; margin-bottom: 4.4mm; }
+  .cover .meta div { font-size: 8.2pt; line-height: 1.34; }
+  .cover .meta span { display: block; font-size: 6.5pt; text-transform: uppercase; letter-spacing: .1em; color: #6b756f; font-weight: 700; margin-bottom: .4mm; }
+  .cover .meta a { color: #0e5a52; text-decoration: none; font-weight: 700; }
+  .cover .hero { height: 89mm; overflow: hidden; border-radius: 3.2mm; border: 1px solid #d7c9b5; box-shadow: 0 3mm 7mm rgba(80,45,20,.15); background: #fff; }
+  .cover .hero img { width: 100%; display: block; }
+  .cover .hero-cap { font-size: 6.9pt; color: #64706b; margin-top: 1.5mm; }
+  .cover .footline { position: absolute; left: 12mm; right: 12mm; bottom: 10mm; display: flex; justify-content: space-between; border-top: 1px solid #d8cbb8; padding-top: 2mm; font-size: 7.2pt; color: #596560; }
+  .steps { counter-reset: s; }
+  .step { display: flex; gap: 2.6mm; margin-bottom: 2.2mm; }
+  .step .n { flex: 0 0 5.6mm; height: 5.6mm; border-radius: 50%; background: #0e5a52; color: #fff; font-weight: 700; font-size: 7.6pt; display: flex; align-items: center; justify-content: center; margin-top: .2mm; }
+  .step h4 { margin: 0 0 .4mm; font-size: 9pt; }
+  .step p { margin: 0; font-size: 7.7pt; color: #4f5c57; }
+  .arch { background: #fff; border: 1px solid #e0d7c8; border-radius: 3mm; padding: 3.2mm; }
+  .layer { display: grid; grid-template-columns: 38mm 1fr; gap: 2.4mm; align-items: stretch; margin-bottom: 2.2mm; }
+  .layer:last-child { margin-bottom: 0; }
+  .layername { background: #0e5a52; color: #fff; border-radius: 2mm; padding: 2mm 2.4mm; font-size: 7.4pt; font-weight: 700; line-height: 1.25; }
+  .layername small { display: block; font-weight: 400; opacity: .82; font-size: 6.4pt; margin-top: .6mm; }
+  .layerbox { display: grid; gap: 1.8mm; }
+  .box { background: #f7f1e7; border: 1px solid #e0d5c3; border-radius: 1.8mm; padding: 1.8mm 2.2mm; font-size: 7.3pt; line-height: 1.3; }
+  .box b { display: block; color: #0e5a52; font-size: 7.5pt; margin-bottom: .3mm; }
+  .arrow { text-align: center; color: #b7652e; font-size: 8pt; font-weight: 700; margin: -.4mm 0 1.5mm; letter-spacing: .08em; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 1.4mm; margin-top: 1.4mm; }
+  .pill { background: #fff; border: 1px solid #ded4c4; border-radius: 10px; padding: .5mm 2mm; font-size: 6.8pt; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li { padding-left: 4.6mm; position: relative; }
+  .checklist li:before { content: "✓"; position: absolute; left: 0; top: 0; color: #0e5a52; font-weight: 700; }
+  .improve { background: #fff; border: 1px solid #dfd5c4; border-radius: 2.8mm; padding: 2.8mm 3.4mm; margin-bottom: 2.8mm; }
+  .improve .ih { display: flex; align-items: baseline; gap: 2.4mm; margin-bottom: 1.2mm; }
+  .improve .num { font-family: Georgia, serif; font-size: 17pt; color: #d9773b; font-weight: 700; line-height: 1; }
+  .improve h3 { font-size: 11.4pt; }
+  .improve .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .improve p { margin: 0 0 1mm; font-size: 7.55pt; line-height: 1.34; }
+  .improve b { color: #0e5a52; }
+  .sched td { font-size: 7.4pt; }
+  .twocol { display: grid; grid-template-columns: 1.07fr .93fr; gap: 4mm; }
+
+  /* --- fit tuning pass --- */
+  .cover .brand { font-size: 6.3pt; letter-spacing: .075em; gap: 4mm; }
+  .cover .brand > div { white-space: nowrap; }
+  .cover .brand > div:last-child { text-align: right; }
+  .cover h1 { margin-top: 9mm; }
+  .cover .meta div { font-size: 7.9pt; }
+  .cover .meta a { word-break: break-all; }
+  .cover .hero { height: 86mm; }
+  #p3 .ptitle, #p9 .ptitle, #p12 .ptitle { font-size: 20pt; margin-bottom: 1.2mm; }
+  #p3 .lead, #p9 .lead { font-size: 8.1pt; margin-bottom: 1.8mm; }
+  #p3 table td { font-size: 6.8pt; line-height: 1.23; padding: .78mm 1.2mm; }
+  #p3 table th { font-size: 6.5pt; padding: .7mm 1.2mm; }
+  #p8 .card { padding: 2.8mm 3.2mm; }
+  #p8 .lead { font-size: 8.1pt; margin-bottom: 1.8mm; }
+  #p8 .card h3 { font-size: 10.4pt; margin-bottom: 1mm; }
+  #p8 .small { font-size: 6.95pt; line-height: 1.26; }
+  #p8 table td { font-size: 6.6pt; line-height: 1.22; padding: .66mm 1.1mm; }
+  #p9 table td { font-size: 7.05pt; line-height: 1.25; padding: .82mm 1.2mm; }
+  #p9 table th { font-size: 6.6pt; padding: .7mm 1.2mm; }
+  #p9 .card.sand { padding: 2.4mm 2.8mm; }
+  #p9 .card.sand.small { font-size: 6.8pt; line-height: 1.26; }
+  #p11 .ptitle { font-size: 20pt; margin-bottom: 1.2mm; }
+  #p11 .lead { font-size: 8.1pt; margin-bottom: 1.6mm; }
+  #p11 .improve { padding: 2.1mm 2.8mm; margin-bottom: 1.7mm; }
+  #p11 .improve .ih { margin-bottom: .6mm; }
+  #p11 .improve h3 { font-size: 10.2pt; }
+  #p11 .improve .num { font-size: 15pt; }
+  #p11 .improve .cols { gap: 2.6mm; }
+  #p11 .improve p { font-size: 6.75pt; line-height: 1.25; margin-bottom: .7mm; }
+  #p11 .sched td { font-size: 6.9pt; padding: .75mm 1.2mm; line-height: 1.24; }
+  #p11 .sched th { font-size: 6.4pt; padding: .65mm 1.2mm; }
+  #p12 .lead { font-size: 8pt; margin-bottom: 1.6mm; }
+  #p12 .card { padding: 2.5mm 3mm; }
+  #p12 .card h3 { font-size: 10.4pt; margin-bottom: .8mm; }
+  #p12 .small { font-size: 6.9pt; line-height: 1.26; }
+  #p12 table td { font-size: 6.8pt; line-height: 1.22; padding: .66mm 1.1mm; }
+  #p12 table th { font-size: 6.4pt; padding: .6mm 1.1mm; }
+  #p12 .callout { padding: 2mm 2.8mm; margin-bottom: 1.4mm; }
+
+</style>
+</head>
+<body>
+
+<!-- ================= PAGE 1: COVER ================= -->
+<section class="page cover">
+  <div class="brand">
+    <div><span class="dot"></span>CodeWarriors India 2026 · BuildX / We Code Coders</div>
+    <div>Round 2 — The Build · Full-Stack Engineering</div>
+  </div>
+  <h1>ScopeSignal</h1>
+  <div class="sub">From vague requests to clear expectations.</div>
+  <div class="tagline">An evidence-backed scope clarification workspace that turns an informal client request into a reviewed, shared project scope. <strong>No assumption should silently become a commitment.</strong></div>
+
+  <div class="meta">
+    <div><span>Project</span>ScopeSignal — Round 2 submission</div>
+    <div><span>Team</span>SpeedVigilant · Rishikesh Das · Solo participant</div>
+    <div><span>Live product</span><a href="https://scope-signal-gray.vercel.app">https://scope-signal-gray.vercel.app</a></div>
+    <div><span>Live backend</span><a href="https://scopesignal-backend.onrender.com/api/health">https://scopesignal-backend.onrender.com/api/health</a></div>
+    <div><span>Repository</span><a href="https://github.com/rishikeshdas887/ScopeSignal">https://github.com/rishikeshdas887/ScopeSignal</a></div>
+    <div><span>Date / status</span>24 December 2026 · Deployed &amp; verified live</div>
+  </div>
+
+  <div class="hero">
+    <img src="screenshots/04_analysis_requirements.png" alt="Live ScopeSignal analysis page showing the original request, confirmed requirement with verified quote and analysis summary">
+  </div>
+  <div class="hero-cap">Live production build, captured 24 December 2026. Real Gemini analysis of the synthetic demo request: 3 confirmed, 3 unclear, 2 missing, 4 vague terms. Original request kept unchanged at left; every confirmed requirement carries a quotation verified against that source.</div>
+
+  <div class="footline">
+    <div>CodeWarriors India 2026 · Round 2 — The Build</div>
+    <div>ScopeSignal · Team SpeedVigilant · Solo</div>
+  </div>
+</section>
+
+<!-- ================= PAGE 2: EXECUTIVE SUMMARY ================= -->
+<section class="page">
+  <span class="kicker">Executive summary</span>
+  <h2 class="ptitle">The problem is not writing a proposal. It is agreeing on what the words mean.</h2>
+  <p class="lead">A client asks for a “modern five-page website built quickly” that looks “professional and attractive”. A freelancer hears a scope. The client may mean something else. The gap usually surfaces after work starts — as unpaid revisions, missed deadlines and disputed deliverables.</p>
+
+  <div class="grid2" style="margin-bottom:3.4mm">
+    <div class="card">
+      <h3>What ScopeSignal does</h3>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><div><h4>Preserves the source</h4><p>The freelancer pastes the client request once. It stays unchanged as the single evidence source.</p></div></div>
+        <div class="step"><div class="n">2</div><div><h4>Separates facts from gaps</h4><p>Gemini proposes structured requirements, but backend rules verify every quotation and independently flag vague words and missing decisions. Unverified claims are marked “Needs review”.</p></div></div>
+        <div class="step"><div class="n">3</div><div><h4>Makes review human</h4><p>Requirements can be edited, accepted or rejected. Clarification questions are drafted automatically with priority, reason, answer type, options and Other / Not decided choices — never auto-approved.</p></div></div>
+        <div class="step"><div class="n">4</div><div><h4>Closes the loop with the client</h4><p>Approved questions are shared through a no-account, expiring invitation link. Client answers return to the freelancer, are reconciled by deterministic rules, and need human review before they change scope.</p></div></div>
+        <div class="step"><div class="n">5</div><div><h4>Produces an accountable brief</h4><p>The editable brief uses accepted data only, keeps unresolved items “TO BE CONFIRMED”, exports to Markdown, and records scope history in a ledger with versions and a text diff.</p></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card teal" style="margin-bottom:3.2mm">
+        <h3>Live production status</h3>
+        <p class="small" style="margin-bottom:1.8mm">Frontend and backend are publicly deployed on existing zero-cost accounts:</p>
+        <div class="small" style="margin-bottom:1.6mm"><strong style="color:#fff">Frontend:</strong> https://scope-signal-gray.vercel.app<br><strong style="color:#fff">Backend:</strong> https://scopesignal-backend.onrender.com<br><strong style="color:#fff">Repository:</strong> github.com/rishikeshdas887/ScopeSignal</div>
+        <div class="health" style="background:#0a3f3a;color:#e2f6ef">GET /api/health → 200
+{"status":"UP","persistence":"postgres",
+ "service":"scopesignal-backend","aiMode":"gemini"}</div>
+        <p class="tiny" style="color:#cfe6de;margin-top:1.8mm">Verified 24 Dec 2026. Production uses a Render free PostgreSQL 16.16 database in Singapore (private/internal connection; data persists across restarts). Free database expiry and cold-start limits are disclosed on pages 8–10.</p>
+      </div>
+      <div class="statrow" style="grid-template-columns:1fr 1fr; gap:2.2mm">
+        <div class="stat"><b>179 / 179</b><span>backend tests passed (30 classes, 0 skipped)</span></div>
+        <div class="stat"><b>78 / 78</b><span>frontend tests passed (11 files) + production build</span></div>
+        <div class="stat"><b>0</b><span>known advisories in OSV Maven scan (84 packages) and npm audit</span></div>
+        <div class="stat"><b>0</b><span>console / page / HTTP errors in the live browser run</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout teal" style="margin-bottom:3mm">
+    <strong>What is real today:</strong> the full path — paste request → Gemini analysis → evidence checks → clarification generation → edit/approve questions → client invitation → mobile client portal → response reconciliation → reviewed brief with Markdown download → ledger/version compare → anonymous feedback with privacy threshold → public <strong>Client reviews</strong> at <code>/reviews</code> (one click from the first screen) — works on the deployed product and was exercised on 24 December 2026. PostgreSQL persistence, session-token security, invitation hashing/expiry/revocation and security headers are active in production. The live review card shows an honest empty state until a real consenting review arrives; the consenting flow was verified end to end against a local PostgreSQL + mock AI server with synthetic data.
+  </div>
+  <div class="callout">
+    <strong>What is not finished (honest boundary):</strong> three Round 3 improvements deepen capabilities that exist today only in their first version — an interactive portal with server-persisted drafts, multi-round invitations and resumable sessions; a full adaptive reconciliation loop across rounds; and structured impact comparison with version sign-off. The brief does not yet break out pages and components as a separate section; duplicate detection and non-numeric conflict checks remain limited. These are stated as <em>Planned for Round 3</em> or <em>Partially delivered</em> on page 3 and detailed on page 11.
+  </div>
+
+  <div class="pnum">02 · 12</div>
+</section>
+
+<!-- ================= PAGE 3: ROUND 1 TO ROUND 2 ================= -->
+<section class="page" id="p3">
+  <span class="kicker">Round 1 → Round 2 progress</span>
+  <h2 class="ptitle">Commitments compared with what is actually delivered</h2>
+  <p class="lead" style="margin-bottom:2.6mm">Status uses the four required labels: <span class="tag ok">Delivered</span> <span class="tag partial">Partially delivered</span> <span class="tag planned">Planned for Round 3</span> <span class="tag miss">Not delivered</span>. Nothing planned is described as implemented.</p>
+
+  <div class="card" style="padding:2.4mm 3mm">
+  <table>
+    <thead><tr><th style="width:29%">Commitment / capability</th><th style="width:14%">Status</th><th>Round 2 evidence and boundary</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Evidence-backed requirement analysis</strong> — confirmed / unclear / missing, exact source quotations, vague-word and missing-decision rules</td><td><span class="tag ok">Delivered</span></td><td>Gemini structured output parsed against strict schema; <code>EvidenceValidator</code> checks every quotation against the unchanged original request; gap rules run in backend even if AI misses them. Live: 3 confirmed, 3 unclear, 2 missing, 4 vague terms.</td></tr>
+      <tr><td><strong>Automatic contextual clarification questions</strong> with priority + written reason, answer type, options, Other / Not decided, edit / approve / reject / reorder</td><td><span class="tag ok">Delivered</span></td><td>Generated from unresolved requirements and rule gaps; 6 questions drafted in the live run, editable in the Clarifications tab, approved 6/6 before sharing. AI never approves or answers a question.</td></tr>
+      <tr><td><strong>Human review gate</strong> before any assumption becomes a confirmed requirement</td><td><span class="tag ok">Delivered</span></td><td>Requirement edits re-run evidence rules; unsupported items stay “Needs review” and stay out of the brief until a person accepts them. Client answers also require review. Brief keeps unresolved decisions marked TO BE CONFIRMED.</td></tr>
+      <tr><td><strong>Editable, evidence-backed Scope Brief</strong> with copy and Markdown download</td><td><span class="tag ok">Delivered</span></td><td>Built from accepted data; manual edits survive data changes; regenerate asks for confirmation. Live download produced a 3,699-character Markdown brief.</td></tr>
+      <tr><td><strong>Client response reconciliation</strong> — fully answered, partially answered, ambiguous, conflicting, unanswered; explicit mapping or strict numbered fallback; human review</td><td><span class="tag ok">Delivered</span></td><td>Deterministic <code>rule-reconciler-v2</code> (no AI call); explicit question-id mapping requires answer text copied from source; unnumbered ambiguous input is rejected with a clear error. Reviewer can override state and choose whether an answer enters the brief.</td></tr>
+      <tr><td><strong>Anonymous client feedback, privacy-thresholded insights and public client reviews</strong> at <code>/reviews</code> (alias <code>/insights</code>)</td><td><span class="tag ok">Delivered</span></td><td>Ratings 1–5, optional comment, no name/email/phone fields; public statistics hidden below 5 submissions (live: 1 of 5 → empty state, no averages); consented reviews are anonymised and appear immediately in the Palimpsest card on <code>/reviews</code> (bug fixed 24 Dec; verified with a consenting local mock run; live shows an honest empty state until a real consenting review); aggregate comments still require moderation; <strong>Read client reviews</strong> is one click from the first screen.</td></tr>
+      <tr><td><strong>PostgreSQL persistence &amp; reliability</strong> — sessions, invitations, feedback, scope events; migrations; optimistic locking; transaction rollback</td><td><span class="tag ok">Delivered</span></td><td>V1 + forward-only V2 migration; JSON session snapshots; <code>version</code> optimistic locking rejects stale writers; JDBC concurrency and rollback tests pass against PostgreSQL. Live Render PostgreSQL reports <code>"persistence":"postgres"</code>.</td></tr>
+      <tr><td><strong>Zero-cost public deployment</strong> of frontend + backend + database</td><td><span class="tag ok">Delivered</span></td><td>Vercel production SPA and Render free Docker web service + free PostgreSQL 16.16 live. No paid plan, card or billing enabled. Free database expires 22 Jan 2027 (30-day limit) — disclosed.</td></tr>
+      <tr><td><strong>Interactive Client Response Portal</strong> — no-account link, save / resume answers, multi-round follow-ups</td><td><span class="tag partial">Partially delivered</span></td><td><strong>Delivered first version:</strong> expiring/revocable 256-bit invitation link, approved questions only, mobile layout, one response submission, local tab draft kept in <code>sessionStorage</code>, published brief, feedback. <strong>Gap:</strong> no server-side draft save/resume across devices, no multi-round portal for follow-up questions. <em>Planned for Round 3.</em></td></tr>
+      <tr><td><strong>Response Reconciliation and Adaptive Clarification</strong> — rule-based follow-ups and adaptive multi-round loop</td><td><span class="tag partial">Partially delivered</span></td><td><strong>Delivered foundation:</strong> deterministic five-state reconciler, human review, and an unapproved <code>FOLLOW_UP</code> draft question created for partially answered / ambiguous / conflicting/unanswered items and removed when settled (live: <code>q-followup-a-1-1</code> created, unapproved). <strong>Gap:</strong> one rule-based follow-up draft; no automatic follow-up round dispatch, answer-to-answer comparison, richer date/list conflict analysis or reviewer rationale. <em>Planned for Round 3.</em></td></tr>
+      <tr><td><strong>Scope Evolution Ledger and Impact Comparison</strong> — full change history, structured diff, impact analysis, sign-off</td><td><span class="tag partial">Partially delivered</span></td><td><strong>Delivered foundation:</strong> append-only scope events (original scope, requirement added/modified/removed, clarifications, client responses/reviews, brief edits), clarity metrics, timeline, reconstructed versions and a text diff view. <strong>Gap:</strong> versions derived from events rather than immutable stored snapshots; no deliverable/milestone/effort/deadline impact assessment, change-request approval or sign-off export. <em>Planned for Round 3.</em></td></tr>
+      <tr><td><strong>Server-persisted client drafts / multi-round invitation flow</strong></td><td><span class="tag planned">Planned for Round 3</span></td><td>Today’s draft is browser-tab only and invitations complete after one response. Server autosave, resumable links and follow-up rounds are part of improvement 1 on page 11.</td></tr>
+      <tr><td><strong>Dedicated “Pages and Components” breakdown</strong> in the Scope Brief</td><td><span class="tag miss">Not delivered</span></td><td><code>PAGE_COMPONENT</code> requirements are folded into confirmed deliverables and the deliverables checklist rather than a separate brief section. No risk was taken with the record shape in this pass; documented limitation.</td></tr>
+      <tr><td><strong>Duplicate detection and contradiction checks beyond numeric conflicts</strong></td><td><span class="tag miss">Not delivered</span></td><td>Conflict rules compare numbers/dates only; no duplicate-requirement detector. Richer conflict detection is scoped inside Round 3 improvement 2.</td></tr>
+      <tr><td><strong>Email / reminder delivery for invitations</strong></td><td><span class="tag miss">Not delivered</span></td><td>Invitations are shared by copying the secure link; no email provider is integrated (no paid service or new account used). Not part of the core scope.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="tiny" style="margin-top:2mm">Note on continuity: the original 15-page Round 1 proposal PDF was not present in the repository or workspace attachments available for this pass. Commitments above are reconstructed from the repository specification documents (<code>README.md</code>, <code>docs/01</code>–<code>docs/05</code>, <code>docs/PROGRESS.md</code>), which describe the intended Round 1 product, and are compared against observed Round 2 behaviour only.</p>
+  <div class="pnum">03 · 12</div>
+</section>
+
+<!-- ================= PAGE 4: ARCHITECTURE ================= -->
+<section class="page">
+  <span class="kicker">Technical architecture</span>
+  <h2 class="ptitle">A small, production-shaped full-stack system</h2>
+  <p class="lead" style="margin-bottom:3mm">React/TypeScript on Vercel, Java 21/Spring Boot on Render, PostgreSQL 16 on Render, and Google Gemini called only from the backend. Deterministic rules sit beside the AI so evidence and gaps do not depend on the model behaving.</p>
+
+  <div class="arch" style="margin-bottom:3.2mm">
+    <div class="layer">
+      <div class="layername">Client layer<small>Vercel production</small></div>
+      <div class="layerbox" style="grid-template-columns:1fr">
+        <div class="box"><b>React 19 + TypeScript + Vite 8 single-page app</b>Role gate · Workspace · Analysis tabs (Requirements, Clarifications, Client responses, Scope brief, Client portal, Clarity &amp; ledger) · no-account Client portal at <code>/client/:token</code> · public Insights at <code>/insights</code>. Static assets cached; SPA rewrites in <code>vercel.json</code>; CSP/HSTS headers applied at the edge.</div>
+      </div>
+    </div>
+    <div class="arrow">▼ HTTPS · JSON REST · <code>X-Session-Token</code> for freelancer routes, invitation token in path for portal routes ▼</div>
+    <div class="layer">
+      <div class="layername">Edge / filters<small>Spring Boot 4.1.1 · Java 21</small></div>
+      <div class="layerbox" style="grid-template-columns:repeat(4,1fr)">
+        <div class="box"><b>Security headers</b>no-store, CSP, HSTS over HTTPS, frame deny, nosniff, permissions policy</div>
+        <div class="box"><b>Request size</b>64 KB limit for declared and chunked bodies</div>
+        <div class="box"><b>CORS + rate limit</b>explicit origin allowlist; per-IP and per-session token buckets</div>
+        <div class="box"><b>Session access</b>token hash check; 403 wrong/missing, 404 unknown/malformed id</div>
+      </div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="layer">
+      <div class="layername">Application services<small>REST controllers → services</small></div>
+      <div class="layerbox" style="grid-template-columns:repeat(3,1fr)">
+        <div class="box"><b>Analysis &amp; questions</b>AnalysisService · RequirementService · QuestionService · QuestionBuilder</div>
+        <div class="box"><b>Reconciliation &amp; brief</b>ResponseService · RuleReconciler · BriefService · InvitationService · ClientPortalService</div>
+        <div class="box"><b>Insights &amp; privacy</b>InsightsService · Anonymizer · moderation with constant-time key check</div>
+      </div>
+    </div>
+    <div class="arrow">▼ deterministic rules + AI provider ▼</div>
+    <div class="layer">
+      <div class="layername">Intelligence layer<small>AI is assistive, not authoritative</small></div>
+      <div class="layerbox" style="grid-template-columns:1fr 1fr">
+        <div class="box"><b>Google Gemini REST provider</b><code>gemini-3.5-flash-lite</code>, structured JSON schema output, connect/read timeouts, one retry on 429/5xx, request wrapped in escaped <code>&lt;client_request&gt;</code>. Heuristic mock provider used when no key is configured and in automated tests.</div>
+        <div class="box"><b>Deterministic backend rules</b>EvidenceValidator (substring proof against source) · AmbiguityDetector (vague terms) · MissingDecisionAnalyzer (deadline, budget, pages, design, etc.) · QuestionBuilder priority/reason · rule-reconciler-v2 · follow-up draft rules</div>
+      </div>
+    </div>
+    <div class="arrow">▼</div>
+    <div class="layer">
+      <div class="layername">Data layer<small>Repository boundary</small></div>
+      <div class="layerbox" style="grid-template-columns:1.1fr .9fr">
+        <div class="box"><b>PostgreSQL 16.16 · Render free · Singapore</b>HikariCP pool size 3 (clamped 1–5); JDBC parameterised SQL; migrations V1 (<code>sessions</code>, <code>invitations</code>, <code>feedback</code>, <code>schema_migrations</code>) and V2 (<code>session_version</code>). Optimistic locking on session updates; transactions for response + invitation completion and feedback; DB unique constraint on one feedback per invitation. Private/internal connection; external IP allowlist empty.</div>
+        <div class="box"><b>SessionStore + SessionRepository</b>One session snapshot holds analysis, brief &amp; manual edits, responses, scope events, version. In-memory implementation is the explicit development fallback when <code>DATABASE_URL</code> is unset; <code>/api/health</code> reports <code>memory</code> or <code>postgres</code> honestly.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card sand small"><h4>Evidence rule in one line</h4>A quotation is “verified” only when the backend finds it in the original request. Otherwise the item is “Needs review” and cannot enter the brief until a person accepts it.</div>
+    <div class="card sand small"><h4>Human review before commitment</h4>AI-generated questions start unapproved. Client answers start unreviewed. Only reviewed answers marked for the brief change the scope.</div>
+    <div class="card sand small"><h4>Deployment topology</h4>Vercel SPA → Render web service (Docker, Singapore) → Render Postgres (Singapore, internal). Gemini API over HTTPS from backend only; the key never reaches the browser.</div>
+  </div>
+  <div class="pnum">04 · 12</div>
+</section>
+
+<!-- ================= PAGE 5: END-TO-END WORKFLOW ================= -->
+<section class="page">
+  <span class="kicker">End-to-end workflow</span>
+  <h2 class="ptitle">One real run, from pasted request to signed-off scope record</h2>
+  <p class="lead" style="margin-bottom:2.6mm">Captured from the live production site on 24 December 2026 using the built-in synthetic sample request and the configured Gemini model. The scripted browser flow completed with <strong>0 console errors, 0 page errors and 0 HTTP error responses</strong>.</p>
+  <div class="grid2" style="gap:3.2mm 3.6mm">
+    <figure><div class="imgbox" style="height:53mm"><img src="screenshots/03_workspace_request.png" alt="Workspace with pasted sample request"></div><figcaption><strong>1 · Paste the original request.</strong> The client text stays unchanged as the evidence source. Privacy notice states the text is sent to Gemini when a key is configured.</figcaption></figure>
+    <figure><div class="imgbox" style="height:53mm"><img src="screenshots/04_analysis_requirements.png" alt="Analysis page with summary and confirmed requirements"></div><figcaption><strong>2 · Review evidence-backed analysis.</strong> Gemini returned 3 confirmed, 3 unclear, 2 missing and 4 vague terms; each confirmed item shows its verified quotation and source.</figcaption></figure>
+    <figure><div class="imgbox" style="height:53mm"><img src="screenshots/05_clarifications.png" alt="Clarification questions tab showing draft questions"></div><figcaption><strong>3 · Review clarification questions.</strong> Six drafts with priority, reason, answer type and options; the reviewer edits and approves all six before sharing.</figcaption></figure>
+    <figure><div class="imgbox contain" style="height:53mm"><img src="screenshots/07_client_portal.png" alt="Mobile client portal showing clarification questions"></div><figcaption><strong>4 · Client answers without an account.</strong> Mobile portal at 390×844 px shows approved questions only, expiry date, privacy notice and progress. A draft survived a reload (6 inputs restored) before submission.</figcaption></figure>
+    <figure><div class="imgbox" style="height:53mm"><img src="screenshots/08b_client_responses_review.png" alt="Client responses review with rule-suggested state"></div><figcaption><strong>5 · Review reconciled answers.</strong> Answers persist and return for review; rule suggestions (e.g. Conflicting, Fully answered) are editable and never auto-enter the brief.</figcaption></figure>
+    <figure><div class="imgbox" style="height:53mm"><img src="screenshots/09_scope_brief.png" alt="Scope brief editor"></div><figcaption><strong>6 · Compose and export the brief.</strong> Accepted data only; unresolved items stay TO BE CONFIRMED. A requirement edit made during the run persisted into the brief; Markdown download produced 3,699 characters.</figcaption></figure>
+  </div>
+  <div class="callout teal" style="margin-top:3mm; padding:2mm 3.2mm">
+    <span class="small"><strong>After the brief:</strong> the Clarity &amp; ledger tab shows resolution rate, remaining decisions, an append-only scope event timeline and version comparison (83.3% resolution, 5 of 6 approved questions fully resolved in the live run). <code>/api/health</code> confirms <code>persistence: postgres</code> and <code>aiMode: gemini</code>.</span>
+  </div>
+  <div class="pnum">05 · 12</div>
+</section>
+
+<!-- ================= PAGE 6: EVIDENCE & RESPONSIBLE AI ================= -->
+<section class="page">
+  <span class="kicker">Evidence and responsible AI</span>
+  <h2 class="ptitle">The AI can suggest. Only evidence and a person can confirm.</h2>
+  <div class="twocol">
+    <div>
+      <figure style="margin-bottom:2.6mm">
+        <div class="imgbox" style="height:82mm"><img src="screenshots/04b_evidence_closeup.png" alt="Close-up of confirmed requirement with verified quotation"></div>
+        <figcaption>Live close-up: requirement <code>req-1</code> quotes “website built quickly for our small consulting business” from the original request and is marked <strong>verified in source</strong>. The unchanged request remains visible beside the result.</figcaption>
+      </figure>
+      <div class="card sand small">
+        <h4>The five control points</h4>
+        <ul class="checklist">
+          <li><strong>Original text is immutable.</strong> The pasted request is stored once and never rewritten by AI or edits.</li>
+          <li><strong>Structured output is parsed strictly.</strong> Gemini must return the documented JSON shape; malformed output fails safely instead of being guessed.</li>
+          <li><strong>Quotations are validated in Java.</strong> <code>EvidenceValidator</code> checks that each quote exists in the source. A fabricated or unsupported quote is never treated as verified.</li>
+          <li><strong>Missing items get no fake evidence.</strong> A MISSING requirement has no quotation; vague words and important missing decisions are computed by backend rules even when the model misses them.</li>
+          <li><strong>Human review is the only approval path.</strong> Edits re-run evidence rules; unverified items stay “Needs review” and are excluded from the brief until accepted.</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:2.4mm">
+        <h3>What each status means</h3>
+        <table>
+          <tr><td><span class="tag ok">Confirmed</span></td><td>Stated in the original request and supported by a verified quotation.</td></tr>
+          <tr><td><span class="tag partial">Unclear</span></td><td>Stated, but vague or ambiguous; needs a client decision. Carries its supporting quote.</td></tr>
+          <tr><td><span class="tag miss">Missing</span></td><td>Not stated. No quotation is invented; the gap is shown as an open decision.</td></tr>
+          <tr><td><span class="tag planned">AI draft</span></td><td>A suggestion (e.g. question or interpretation) that starts unapproved and needs reviewer action.</td></tr>
+        </table>
+        <div class="hr" style="margin:2.4mm 0"></div>
+        <p class="small" style="margin:0"><strong>Live sample result:</strong> 3 confirmed · 3 unclear · 2 missing · 4 vague terms (“modern”, “quickly”, “professional”, “attractive”). Missing decisions included deadline, budget, page list, design references and responsibilities — turned into contextual questions.</p>
+      </div>
+      <div class="card" style="margin-bottom:2.4mm">
+        <h3>Prompt-injection and failure handling</h3>
+        <ul class="small" style="margin-top:0">
+          <li>Request text is wrapped in a <code>&lt;client_request&gt;</code> block and cannot close that wrapper; the system prompt treats the request as data, not instructions.</li>
+          <li>Gemini key is backend-only; request text and keys are not written to logs.</li>
+          <li>Connect timeout 10 s, read timeout 30 s, one retry on 429/5xx; failures return typed JSON errors and do not silently downgrade to fake output.</li>
+          <li>The mock provider is deterministic and is used for automated tests so paid AI credits are not consumed.</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <strong class="small">Not claimed:</strong> the app does not claim 100% AI accuracy, does not generate testimonials, ratings or success metrics, and does not let AI approve questions, decide answers or convert assumptions into commitments.
+      </div>
+    </div>
+  </div>
+  <div class="pnum">06 · 12</div>
+</section>
+
+<!-- ================= PAGE 7: CLIENT COLLABORATION ================= -->
+<section class="page">
+  <span class="kicker">Client collaboration</span>
+  <h2 class="ptitle">From generated questions to reviewed client answers</h2>
+  <p class="lead" style="margin-bottom:2.4mm">The clarification loop is two-way, token-protected and privacy-conscious. The client needs no account; the freelancer keeps control of interpretation.</p>
+  <div class="grid2" style="gap:3mm 3.6mm; margin-bottom:3mm">
+    <figure><div class="imgbox" style="height:45mm"><img src="screenshots/05_clarifications.png" alt="Clarifications tab"></div><figcaption><strong>Question generation &amp; approval.</strong> Contextual drafts cover page titles/purposes, delivery date, design references/guidelines, meaning of “professional”, developer tasks, with editable options, priority and written reason. Generated questions are visibly drafts; “Approved: 0 of 6” changes to 6 of 6 after review.</figcaption></figure>
+    <figure><div class="imgbox" style="height:45mm"><img src="screenshots/06_share_invitation.png" alt="Client response portal tab with redacted invitation link"></div><figcaption><strong>Invitation.</strong> 256-bit token shown once (token redacted here), stored only as SHA-256 hash, scoped to one analysis, 7-day expiry default, revocable, one response. Only approved questions are shared; link hidden in this copy.</figcaption></figure>
+    <figure><div class="imgbox contain" style="height:45mm"><img src="screenshots/07_client_portal.png" alt="Mobile client portal"></div><figcaption><strong>Client portal (390×844).</strong> Plain-language questions, progress count, no name/email/phone request, expiry shown. Answers are drafted locally in the tab and survive an accidental reload.</figcaption></figure>
+    <figure><div class="imgbox" style="height:45mm"><img src="screenshots/08b_client_responses_review.png" alt="Responses review card"></div><figcaption><strong>Reconciliation &amp; review.</strong> Rule engine suggests state and interpretation; freelancer edits, overrides and chooses whether the answer enters the brief.</figcaption></figure>
+  </div>
+  <div class="grid2" style="gap:3.6mm">
+    <div class="card sand small">
+      <h4>What the reconciler does (no AI call)</h4>
+      <ul style="margin-top:0">
+        <li>Maps answers by stable question id; text must exist in the submitted response. A strict numbered list is accepted as fallback; unnumbered or ambiguous input is rejected with a clear message, never guessed.</li>
+        <li>Suggests <strong>Fully answered, Partially answered, Ambiguous, Conflicting, Unanswered</strong> using deterministic rules (<code>rule-reconciler-v2</code>).</li>
+        <li>Creates an <strong>unapproved follow-up draft question</strong> (origin <code>FOLLOW_UP</code>) when a review is left partially answered, ambiguous, conflicting or unanswered; removes that draft if the answer later becomes fully answered. Duplicate saves do not duplicate the draft.</li>
+        <li>Original client request stays separate from subsequent answers; only reviewed answers marked for the brief change scope; brief history shows each round.</li>
+      </ul>
+    </div>
+    <div class="card small">
+      <h4>Live verification, 24 Dec 2026</h4>
+      <ul class="checklist" style="margin-top:0">
+        <li>Invitation created on production; portal opened on mobile with 6 approved questions.</li>
+        <li>Client draft saved in <code>sessionStorage</code>; reload restored 6 filled inputs.</li>
+        <li>Submission returned 201; answers still present after freelancer page reload.</li>
+        <li>Review saved via authenticated API (200); session gained unapproved follow-up draft <code>q-followup-a-1-1</code> with origin <code>FOLLOW_UP</code>.</li>
+        <li>Invalid portal token → 404; session route without/wrong token → 403.</li>
+        <li>Second invitation, response and feedback returned 201; public insights stayed hidden at 1 of 5 (threshold).</li>
+      </ul>
+      <p class="tiny" style="margin:1.4mm 0 0">Limits today: draft is local to the browser tab (not server-side), one response per invitation, and follow-ups are drafts for the freelancer to approve and send manually. These become improvement 1 and 2 on page 11.</p>
+    </div>
+  </div>
+  <div class="pnum">07 · 12</div>
+</section>
+
+<!-- ================= PAGE 8: PERSISTENCE AND SECURITY ================= -->
+<section class="page" id="p8">
+  <span class="kicker">Persistence and security</span>
+  <h2 class="ptitle">Data survives restarts. Access is capability-based and tightly scoped.</h2>
+  <p class="lead" style="margin-bottom:2.6mm">There are no user accounts by design. Two high-entropy capability tokens protect everything: a session token for the freelancer and one invitation token per client link. Both are stored hashed at rest.</p>
+
+  <div class="grid2" style="gap:3.4mm; margin-bottom:3mm">
+    <div class="card">
+      <h3>PostgreSQL persistence &amp; reliability</h3>
+      <ul class="small" style="margin-top:0">
+        <li><strong>Live:</strong> Render PostgreSQL 16.16, free plan, Singapore, database <code>scopesignal</code>, created 23 Dec 2026 22:09 UTC. <code>/api/health</code> reports <code>"persistence":"postgres"</code>. Session reads succeeded unchanged after a Render restart; sessions expire 2 hours after their last update (an older test session correctly returned 404 after 5 hours).</li>
+        <li><strong>Tables:</strong> <code>sessions</code> (JSON snapshot + <code>version</code>), <code>invitations</code> (token hash, expiry, status, responded/published/feedback timestamps), <code>feedback</code> (ratings with 1–5 checks, one row per invitation via UNIQUE), <code>schema_migrations</code>.</li>
+        <li><strong>Migrations:</strong> V1 initial; V2 adds <code>session_version</code> forward-only. Migration history preserved; applied automatically at startup; invalid DB config fails fast.</li>
+        <li><strong>Concurrency:</strong> optimistic locking rejects stale saves (<code>OptimisticLockException</code>); two independent pools cannot overwrite each other; response save + invitation completion and feedback + invitation update are transactional. Rollback and concurrency tests run against real PostgreSQL (0 skipped).</li>
+        <li><strong>Pool:</strong> HikariCP default 3, clamped 1–5. Production connection uses Render’s internal hostname; external IP allowlist is empty.</li>
+      </ul>
+      <div class="callout" style="margin-top:1.8mm; padding:1.8mm 2.6mm">
+        <span class="small"><strong>Free-tier limit:</strong> Render’s free PostgreSQL expires on <strong>22 January 2027, 22:09 UTC</strong> (30 days after creation). It was created on the free plan with no card or billing. Data is demo/generated content; after expiry a new free database or local PostgreSQL must be configured and the app restarted with its URL.</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Security controls active in production</h3>
+      <table>
+        <tr><td><strong>Session auth</strong></td><td>UUIDv4 ids; 256-bit tokens from <code>SecureRandom</code>; only SHA-256 hash stored; <code>X-Session-Token</code> required on all session routes.</td></tr>
+        <tr><td><strong>Client invitations</strong></td><td>256-bit tokens, hashed at rest, URL-safe, scoped to one analysis; 1–30 day expiry (7 used in demo); revocable; complete after one response; raw token returned once; portal cannot call session APIs.</td></tr>
+        <tr><td><strong>Portal response</strong></td><td>Only approved questions, published brief and feedback request are exposed. No original request, evidence, internal reasons, review notes or ids. Invalid → 404, expired/revoked → 410, second submission → 409.</td></tr>
+        <tr><td><strong>Headers (live)</strong></td><td>Frontend: CSP <code>default-src 'self'; script-src 'self'; connect-src 'self' https://scopesignal-backend.onrender.com; frame-ancestors 'none'</code>, HSTS max-age 63072000 preload, nosniff, DENY, no-referrer, Permissions-Policy. Backend: CSP <code>default-src 'none'; frame-ancestors 'none'</code>, HSTS max-age 31536000 includeSubDomains, no-store, no-referrer, DENY, nosniff, Permissions-Policy.</td></tr>
+        <tr><td><strong>CORS</strong></td><td>Only explicit origins. Verified live: hostile origin preflight → 403; production frontend preflight → 200 with matching <code>Access-Control-Allow-Origin</code>.</td></tr>
+        <tr><td><strong>Rate limits</strong></td><td>5 analyses/60 s per IP; 120 other API calls/60 s per IP; 40 non-GET session writes/60 s per session; portal writes 30/60 s per IP; 429 + <code>Retry-After</code>. Matrix-parameter paths normalised. In-memory per instance.</td></tr>
+        <tr><td><strong>Input &amp; injection</strong></td><td>64 KB body limit (declared and chunked); bounded text fields and ratings; control chars rejected; matrix parameters stripped; parameterised JDBC SQL; UUID validated before query.</td></tr>
+        <tr><td><strong>Secrets &amp; errors</strong></td><td>Gemini key server-side only, never logged or returned; health reports mode only; stack traces/messages suppressed; no user text in logs; <code>.env</code> ignored and absent from git.</td></tr>
+        <tr><td><strong>Privacy</strong></td><td>No name/email/phone/company fields; feedback comment anonymised (email, URL, phone, @handle); public statistics hidden below 5 submissions; reviews require explicit consent; moderation requires constant-time key check.</td></tr>
+        <tr><td><strong>Dependencies</strong></td><td>OSV API query on 84 resolved Maven packages: 0 advisories. OSV source scan of frontend lockfile: 139 packages, 0 advisory entries. <code>npm audit</code>: 0 vulnerabilities (all severities). Base container image OS scan did not complete this pass — residual risk noted.</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="callout teal small" style="padding:1.8mm 2.8mm"><strong>Verified live 24 Dec 2026:</strong> backend health 200 with <code>persistence: postgres</code> and <code>aiMode: gemini</code>; missing and wrong session tokens → 403; hostile CORS → 403; allowed CORS → 200 with matching ACAO; invalid portal token → 404; public insights hidden at 1 of 5 submissions; session, edits, responses and follow-up draft survived a Render restart. Fresh private window: health pre-warm 200, **Read client reviews** visible at y≈308 of 900, click → <code>/reviews</code> in ~1.25 s, direct reload works, 0 console/HTTP errors; honest empty review state (no fake review added). <strong>Residual risks:</strong> rate limits are per backend process; no centralised audit log/alerting; regex-based anonymiser; no accounts/roles by design; unpinned base images and image OS scan incomplete; no verified automated backup on the free database.</div>
+  <div class="pnum">08 · 12</div>
+</section>
+
+<!-- ================= PAGE 9: TESTING AND RESULTS ================= -->
+<section class="page" id="p9">
+  <span class="kicker">Testing and results</span>
+  <h2 class="ptitle">Exact results from real runs — including what did not run</h2>
+  <p class="lead" style="margin-bottom:2.6mm">All numbers below come from tool runs on 24 December 2026 against the committed source (<code>2f4fb03</code>, plus the docs/PDF commit). Automated tests mock Gemini; two live Gemini runs were made on production (one analysis + one extra portal response on the same session).</p>
+
+  <table style="margin-bottom:2.8mm">
+    <thead><tr><th style="width:20%">Suite / check</th><th style="width:20%">Command / method</th><th>Result</th><th style="width:14%">Status</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Backend tests</strong></td><td><code>mvn test</code> with local PostgreSQL (port 5434 override) and mock AI</td><td><strong>179 tests, 30 test classes, 0 failures, 0 errors, 0 skipped</strong> — BUILD SUCCESS. Covers AI output parsing, Gemini provider (local HTTP server), wrapper-escape prompt injection, mock provider, evidence validator, ambiguity detector, missing-decision analyzer, question builder/service, requirement service, reconciler, response service/review/follow-up, brief service/edits, anonymizer, insights, invitation/client portal, app context, health, error handler, request size, security headers, rate limits (incl. matrix params), session access, session tokens, PostgreSQL persistence, JDBC optimistic locking (two pools), transaction rollback.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Frontend tests</strong></td><td><code>npm test</code> (Vitest 5 + Testing Library)</td><td><strong>78 tests passed in 11 files, 0 failed</strong> — component and workflow tests for workspace reliability/cold-start wake, analysis tabs, clarifications, responses, brief, share/invitations, client portal, public insights, <code>/reviews</code> route and review links, API retry/error handling and routing fallback.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Frontend build</strong></td><td><code>npm run build</code></td><td>Vite 8 production build succeeded. Output: <code>index.html</code> 0.58 kB; CSS 49.60 kB (gzip 10.86 kB); JS 330.80 kB (gzip 96.99 kB).</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Backend build/deploy</strong></td><td>Render Docker build of commit <code>2f4fb03e</code>; Vercel production build (Git integration)</td><td>Render deploy <code>dep-dcm97fs0916s73bot010</code> status <strong>live</strong>; Vercel deployment for <code>2f4fb03e</code> READY and aliased; health returns 200 with <code>postgres</code> + <code>gemini</code>.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Live browser E2E</strong></td><td>Headless Chrome via Playwright against production URLs, 1440×900 and 390×844</td><td>Role gate → freelancer → sample request → dialog → real Gemini analysis → requirement edit persisted → 6/6 questions approved → invitation created → mobile portal loads → client draft saved and restored after reload (6 inputs) → answers submitted → reload shows response → Markdown brief downloaded (3,699 chars) → ledger tab loads. <strong>0 console errors, 0 page errors, 0 HTTP ≥ 400.</strong> Later fresh private check: pre-warm health 200; <strong>Read client reviews</strong> at y≈308 (mobile y≈286, no horizontal overflow) → <code>/reviews</code> loaded in ~1.25 s; reload works; 0 errors.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Live API &amp; security checks</strong></td><td>Authenticated and unauthenticated HTTP calls to Render</td><td>No/wrong session token → 403; hostile CORS preflight → 403; allowed preflight → 200 with ACAO; invalid portal token → 404; second invitation → 201; portal read → 200 (6 questions); portal response → 201; review save → 200; follow-up draft created unapproved; publish/feedback request → 200; feedback → 201; public satisfaction remains hidden (<code>sufficient:false</code>, count 1, threshold 5, <code>reviews:[]</code> because that feedback did not consent); no fake review seeded.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Persistence across restart</strong></td><td>Render service restart, then authenticated session read</td><td>Session, edited requirement, two client responses, review state and unapproved follow-up draft all remained after the backend process restarted. Health still reports <code>postgres</code>. Sessions expire after 2 h without updates (documented TTL).</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Client review flow (local mock)</strong></td><td>Local PostgreSQL + mock AI + synthetic data; local production build</td><td>Client submits 5-star feedback with public consent → “Thank you” acknowledgement → <strong>Read client reviews →</strong> → <code>/reviews</code> shows the anonymised review immediately in the Palimpsest card → reload keeps it. <strong>0 console/page/HTTP errors.</strong> Live production has no consenting real client yet, so it shows an honest empty state.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Maven dependency scan</strong></td><td>Resolved <code>mvn dependency:list</code> (84 packages, 55 compile/runtime) queried against OSV <code>querybatch</code></td><td><strong>84 packages, 0 vulnerable packages, 0 advisories</strong>. Earlier advisories in Jackson 3.1.5 and Tomcat 11.0.24 (Jackson 3.1.10 / Tomcat 11.0.30 now) are confirmed clean in this query.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Frontend dependency scan</strong></td><td>OSV Scanner 2.8.1 source scan + <code>npm audit</code></td><td>OSV: 139 packages scanned, 0 advisory entries. <code>npm audit</code>: 0 info, 0 low, 0 moderate, 0 high, 0 critical.</td><td><span class="tag ok">PASS</span></td></tr>
+      <tr><td><strong>Base image scan</strong></td><td>Trivy image scan of <code>eclipse-temurin:21-jre</code></td><td>Did not complete: first attempt failed initialising the Java DB; registry retry timed out and was stopped. The Dockerfile uses unpinned base tags (<code>maven:3.9.12-eclipse-temurin-21</code>, <code>eclipse-temurin:21-jre</code>).</td><td><span class="tag partial">INCOMPLETE</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="grid3">
+    <div class="card sand small"><h4>Coverage in plain terms</h4>Backend tests exercise real business rules, HTTP filters and real PostgreSQL. Frontend tests exercise real React components and API error/retry paths with mocked fetch. Live E2E exercises the deployed system end to end.</div>
+    <div class="card sand small"><h4>What was not run</h4>Load/soak testing, multi-instance rate-limit testing, real email delivery (not implemented), device-lab matrix beyond 1440/390 px views, container OS-image scanning, and a live consenting review card on production (no real consenting client yet; local mock verifies the path).</div>
+    <div class="card sand small"><h4>Known limitations</h4>Pages/components are not a separate brief section; duplicate detection and non-numeric conflict checks are absent; client drafts are tab-local; single response per invitation; versions are derived, not stored snapshots; free DB expires 22 Jan 2027; Render free web sleeps after 15 minutes.</div>
+  </div>
+  <div class="pnum">09 · 12</div>
+</section>
+
+<!-- ================= PAGE 10: DEPLOYMENT ================= -->
+<section class="page">
+  <span class="kicker">Deployment</span>
+  <h2 class="ptitle">Live on zero-cost accounts — and how to use it</h2>
+  <div class="grid2" style="gap:3.8mm; margin-bottom:3mm">
+    <div>
+      <table style="margin-bottom:2mm">
+        <tr><th style="width:27%">Component</th><th>Live endpoint / platform</th></tr>
+        <tr><td><strong>Frontend</strong></td><td><strong>https://scope-signal-gray.vercel.app</strong> — Vercel project <code>scope-signal</code>, existing free account, root directory <code>frontend</code>, production alias active.</td></tr>
+        <tr><td><strong>Backend</strong></td><td><strong>https://scopesignal-backend.onrender.com</strong> — Render free Docker web service <code>scopesignal-backend</code>, Singapore, auto-deploy on <code>main</code>, health <code>/api/health</code>.</td></tr>
+        <tr><td><strong>Database</strong></td><td>Render PostgreSQL <code>scopesignal-db</code>, PostgreSQL 16.16, free plan, Singapore. Internal connection only; external IP allowlist empty.</td></tr>
+        <tr><td><strong>Repository</strong></td><td><strong>https://github.com/rishikeshdas887/ScopeSignal</strong> — public repo, branch <code>main</code>, deployed commit <code>2f4fb03</code>.</td></tr>
+        <tr><td><strong>AI</strong></td><td>Google Gemini API, model <code>gemini-3.5-flash-lite</code>, configured only in Render backend environment; key never sent to frontend.</td></tr>
+      </table>
+      <div class="health">GET https://scopesignal-backend.onrender.com/api/health
+HTTP 200
+{"status":"UP","persistence":"postgres",
+ "service":"scopesignal-backend","aiMode":"gemini"}</div>
+      <p class="tiny" style="margin-top:1.4mm">Response headers verified live on both domains (CSP, HSTS, nosniff, frame deny, referrer and permissions policies). SPA routes <code>/analysis/:id</code>, <code>/client/:token</code>, <code>/reviews</code> and <code>/insights</code> return the app; favicon returns 200 <code>image/svg+xml</code>.</p>
+    </div>
+    <div class="card">
+      <h3>How a judge can use the product</h3>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><div><h4>Open the live URL</h4><p>No account or login is needed. Choose <strong>Continue as freelancer</strong>, or click <strong>Read client reviews</strong> (visible above the fold) to open <code>/reviews</code> in one click.</p></div></div>
+        <div class="step"><div class="n">2</div><div><h4>Run the demo request</h4><p>Click <strong>Use sample request</strong> (synthetic five-page consulting website brief), then <strong>Analyse request</strong>. The page pre-warms <code>/api/health</code> as soon as it loads; after a quiet period the first request may still show “Waking ScopeSignal” for 30–60 s. GET calls retry by themselves; the analysis POST is sent once.</p></div></div>
+        <div class="step"><div class="n">3</div><div><h4>Review evidence &amp; clarify</h4><p>Inspect confirmed/unclear/missing items and verified quotations. Edit requirements. In Clarifications, edit or approve questions, then open Client portal and generate a secure link (shown once).</p></div></div>
+        <div class="step"><div class="n">4</div><div><h4>Answer as the client</h4><p>Open the link in a private window or phone. Submit answers, then return to <strong>Client responses</strong>, save a review state and watch an unapproved follow-up draft appear in Clarifications if the answer is partial or unclear.</p></div></div>
+        <div class="step"><div class="n">5</div><div><h4>Brief, ledger, insights</h4><p>Open <strong>Scope brief</strong> and download Markdown; open <strong>Clarity &amp; ledger</strong> for resolution rate, timeline and version compare; open <strong>Client reviews</strong> at <code>/reviews</code> (alias <code>/insights</code>) to see the Palimpsest review section and the privacy threshold in its honest empty state. After client feedback, the portal also offers <strong>Read client reviews →</strong>.</p></div></div>
+      </div>
+      <p class="tiny" style="margin:1.4mm 0 0"><strong>Suggested demo text:</strong> “Hi, we need a modern five-page website built quickly for our small consulting business. The client will provide the content. We want it to look professional and attractive so visitors trust us.”</p>
+    </div>
+  </div>
+
+  <div class="grid2" style="gap:3.6mm; margin-bottom:2.8mm">
+    <figure><div class="imgbox" style="height:42mm"><img src="screenshots/12_role_gate_live_incognito.png" alt="Live role gate with Read client reviews button above the fold"></div><figcaption>Live role gate (fresh private window): <strong>Read client reviews</strong> sits above the fold (y≈308 of 900; mobile y≈286). The page pre-warms health and opens <code>/reviews</code> in one click.</figcaption></figure>
+    <figure><div class="imgbox contain" style="height:42mm"><img src="screenshots/14_public_reviews_page.png" alt="Client reviews page with Palimpsest card showing a consenting review"></div><figcaption>Local mock-backed check (synthetic data): a consenting review appears immediately in the Palimpsest card and survives reload. Live <code>/reviews</code> shows an honest empty state until a real consenting review arrives.</figcaption></figure>
+  </div>
+
+  <div class="callout small">
+    <strong>Deployment limits judges should know:</strong> zero-cost only — Vercel and Render free tiers, no card, billing or paid upgrade enabled. Render free web services sleep after ~15 minutes of inactivity (cold start 30–60 s). The free Render PostgreSQL database expires on <strong>22 January 2027, 22:09 UTC</strong>; it is a 30-day resource and not a permanent database. Sessions expire 2 hours after their last update. The app runs as one backend instance, so rate limits are in memory per process; email delivery is not integrated (links are copied); external DB access is disabled; the unpinned base image used by the Docker build was not OS-scanned this pass. Google Drive upload and form submission are done by the author with the PDF link shared “Anyone with the link · Viewer”.
+  </div>
+  <div class="pnum">10 · 12</div>
+</section>
+
+<!-- ================= PAGE 11: ROUND 3 IMPROVEMENTS ================= -->
+<section class="page" id="p11">
+  <span class="kicker">Round 3 preparation</span>
+  <h2 class="ptitle">Three major improvements — existing base, work left, definition of done</h2>
+  <p class="lead">Exactly three improvements are declared. Each builds on a working Round 2 foundation; no unrelated product or integration is added.</p>
+
+  <div class="improve">
+    <div class="ih"><span class="num">1</span><h3>Interactive Client Response Portal</h3></div>
+    <div class="cols">
+      <div>
+        <p><b>Existing:</b> no-account <code>/client/:token</code> portal for one invitation; approved questions only; mobile layout; tab-local <code>sessionStorage</code> draft; expiry/revocation; published brief; feedback; 256-bit hashed tokens.</p>
+        <p><b>Remaining work:</b> server-persisted per-answer drafts with autosave and cross-device resume; Saved/Saving/Error state and recovery on expired links; multi-round invitations for approved follow-up questions; per-question progress and draft/submission audit events.</p>
+        <p><b>Backend &amp; data model:</b> V3 migration for <code>invitation_drafts</code> (answers JSON, version, updated_at) and round number/round id on invitations; <code>GET/PUT /api/client/{token}/draft</code>; draft version conflict check; expiry/revocation checks; purge expired drafts. <b>Frontend:</b> debounced autosave status, resume banner, multi-round view, offline-retry message, keyboard/accessibility pass.</p>
+      </div>
+      <div>
+        <p><b>Security:</b> invitation token scope unchanged; no reads across invitations; CSRF-safe (no cookies); draft writes rate limited; explicit submit still required; no PII fields; tokens never logged or exposed; drafts erased on expiry/revocation.</p>
+        <p><b>Tests &amp; evidence:</b> ≥ 12 backend tests (draft CRUD, ownership, expiry, version conflict, purge, multi-round) and ≥ 8 frontend tests; Playwright E2E: answer on device A, resume on device B, submit, follow-up round 2; screenshots of saved state and resumed draft.</p>
+        <p><b>Acceptance criteria:</b> draft survives browser restart and cross-device reopen; expired/revoked link returns 410 and reveals no draft; a follow-up round is answerable and tracked by round; existing single-round flow remains compatible; all tests and live E2E pass.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="improve">
+    <div class="ih"><span class="num">2</span><h3>Response Reconciliation and Adaptive Clarification</h3></div>
+    <div class="cols">
+      <div>
+        <p><b>Existing:</b> deterministic <code>rule-reconciler-v2</code> with five states; explicit question-id mapping and strict numbered fallback; human review/override; unapproved <code>FOLLOW_UP</code> draft created for unsettled answers and removed when fully answered; pair-with-requirement checks for numbers/dates.</p>
+        <p><b>Remaining work:</b> adaptive loop — approving a follow-up creates a scoped follow-up round; compare new answers with prior rounds and the original request; richer conflict analysis (dates, lists, deliverables, yes/no); reviewer rationale and “mark settled” decision; optional AI-authored follow-up suggestions constrained by schema, never auto-approved.</p>
+        <p><b>Backend &amp; data model:</b> engine v3; question lineage (<code>parentQuestionId</code>, <code>round</code>) and state transitions DRAFT → APPROVED → SENT → ANSWERED → SETTLED; V3/V4 migration for round metadata and reviewer decisions table; idempotent review updates; AI suggestion provider with deterministic fallback. <b>Frontend:</b> review workspace showing answer evidence, suggested state, conflict links, prior-round comparison, approve/edit follow-up, round timeline and settled badges.</p>
+      </div>
+      <div>
+        <p><b>Security:</b> rules stay server-side; AI never sets approved state or writes scope directly; validation and size limits on all answers/decisions; no cross-session access; audit trail records reviewer action and time without secrets.</p>
+        <p><b>Tests &amp; evidence:</b> ≥ 20 backend tests (all five states, date/list conflicts, lineage, idempotency, concurrency, rollback) and ≥ 10 frontend tests; live E2E: partial answer → approve follow-up → round 2 portal → answer → settled; before/after screenshots of states and ledger.</p>
+        <p><b>Acceptance criteria:</b> every unsettled answer has a traceable next step; follow-up round closes only when reviewer marks settled or answer is fully answered; re-saving same review is idempotent; conflicts beyond numbers are detected on the test corpus; existing reconciler tests stay green.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="improve">
+    <div class="ih"><span class="num">3</span><h3>Scope Evolution Ledger and Impact Comparison</h3></div>
+    <div class="cols">
+      <div>
+        <p><b>Existing:</b> append-only scope events (original scope/requirements, requirement added/modified/removed, clarifications, client responses/reviews, brief edits, feedback); clarity metrics; timeline; versions reconstructed from events; text comparison of requirement snapshots.</p>
+        <p><b>Remaining work:</b> immutable stored scope versions; structured diff (category, status, priority, deliverable/checklist changes); impact comparison between any two versions covering deliverables added/removed/modified, open-decisions delta, deadline/budget effects where structured data exists, and brief sections affected; change approval/sign-off and exportable impact summary.</p>
+        <p><b>Backend &amp; data model:</b> V4 migration for <code>scope_versions</code> (version_no, snapshot JSON, hash, actor, created_at) and <code>scope_changes</code> (from/to version, change type, target, before/after JSON, impact tags, status, sign-off); append-only writes in the same transaction as accepted changes; endpoints <code>GET /versions</code>, <code>GET /impact?from=&amp;to=</code>, <code>POST /changes/{id}/decision</code>; deterministic impact calculator. <b>Frontend:</b> version timeline, structured side-by-side diff, impact badges per deliverable/decision, sign-off control, Markdown/PDF impact export.</p>
+      </div>
+      <div>
+        <p><b>Security:</b> sessions read only their own versions; immutable append-only rows; parameterised SQL; version hash detects tampering; sign-off requires session token and write rate limit; no client content leaks to public insights.</p>
+        <p><b>Tests &amp; evidence:</b> ≥ 15 backend tests (version reconstruction, hash stability, concurrent ordering, rollback, impact calculations, restart persistence) and ≥ 8 frontend tests; E2E: requirement edit + accepted client answer → new version → compare original vs current → deliverable and open-decision impact → sign off → survives restart; screenshots and exported summary.</p>
+        <p><b>Acceptance criteria:</b> every accepted scope change produces one immutable version with hash; comparing any two versions shows exact added/modified/removed items and affected deliverables/decisions; sign-off is auditable and persists; ledger survives restart; clarity metrics and timeline stay consistent.</p>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="font-size:10.4pt; margin:1.2mm 0 1.1mm">72-hour Round 3 schedule (data model and migrations first)</h3>
+  <table class="sched">
+    <thead><tr><th style="width:13%">Window</th><th>Allocation across the three improvements</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Hours 0–24</strong></td><td><strong>Improvement 1:</strong> V3 draft schema, draft endpoints with ownership/expiry/version tests, portal autosave UI, cross-device resume E2E; keep single-round flow green.</td></tr>
+      <tr><td><strong>Hours 24–48</strong></td><td><strong>Improvement 2:</strong> lineage/round model, reconciler v3 conflict rules, follow-up lifecycle, reviewer UI and decision audit; round-trip E2E with follow-up round.</td></tr>
+      <tr><td><strong>Hours 48–66</strong></td><td><strong>Improvement 3:</strong> immutable scope versions, impact calculator, sign-off, frontend diff/impact view and export; persistence and concurrency tests.</td></tr>
+      <tr><td><strong>Hours 66–72</strong></td><td>Regression, security and secret scans, Render/Vercel redeploy, live health/E2E, screenshots and final report. No unrelated features.</td></tr>
+    </tbody>
+  </table>
+  <div class="pnum">11 · 12</div>
+</section>
+
+<!-- ================= PAGE 12: CONTRIBUTION AND DISCLOSURE ================= -->
+<section class="page" id="p12">
+  <span class="kicker">Contribution and disclosure</span>
+  <h2 class="ptitle">Own work, real tools, unaltered history</h2>
+  <div class="grid2" style="gap:3.4mm; margin-bottom:2.4mm">
+    <div class="card">
+      <h3>Individual contribution — Rishikesh Das (Solo)</h3>
+      <ul class="checklist small" style="margin-top:.6mm">
+        <li>Product definition, workflow design, architecture, data model and API design for ScopeSignal.</li>
+        <li>Backend in Java 21 / Spring Boot 4.1.1: analysis and evidence rules, clarification generation, response reconciliation and follow-up drafts, brief composition/edits, invitations/client portal, insights/anonymisation, session tokens, rate limits, security headers, PostgreSQL repositories, migrations, optimistic locking and transactions.</li>
+        <li>Frontend in React 19 / TypeScript / Vite: role gate, workspace, analysis tabs, clarification editor, client response review, scope brief editor/export, invitation tab, mobile client portal, clarity/ledger views, public insights, responsive CSS and accessibility.</li>
+        <li>Automated tests (backend and frontend), Playwright live E2E, security review, zero-cost deployment on Vercel and Render, PostgreSQL provisioning, documentation and this submission.</li>
+      </ul>
+      <p class="tiny" style="margin:1.2mm 0 0">All work was done as a solo participant on my own machine and accounts. No work was subcontracted; AI coding assistants are disclosed below as development tools, not as team members.</p>
+    </div>
+    <div class="card">
+      <h3>AI and development tools actually used</h3>
+      <table>
+        <tr><th style="width:30%">Tool</th><th>Actual use in this project</th></tr>
+        <tr><td><strong>Freebuff (CodebuffAI)</strong></td><td>AI coding agent: repository inspection, architecture/code edits, tests, deployment and verification commands, documentation assistance across Round 2 and this completion pass.</td></tr>
+        <tr><td><strong>Antigravity</strong></td><td>Coding and development assistance during earlier prototype/extension passes recorded in <code>docs/PROGRESS.md</code>.</td></tr>
+        <tr><td><strong>ChatGPT</strong></td><td>Product planning, architecture discussions, prompt design and technical review assistance.</td></tr>
+        <tr><td><strong>Google Gemini API</strong></td><td>Runtime AI analysis of pasted request text using <code>gemini-3.5-flash-lite</code>; called only from the backend. Used for live demo verification on 24 Dec 2026.</td></tr>
+        <tr><td><strong>Claude Code</strong></td><td><strong>Not used</strong> for this implementation or this pass.</td></tr>
+        <tr><td><strong>Stitch / CodeRabbit MCP</strong></td><td>Not connected and not used.</td></tr>
+        <tr><td><strong>Libraries / services</strong></td><td>Open-source Spring Boot, React, Vite, Vitest, Testing Library, PostgreSQL, HikariCP; Vercel and Render free tiers; OSV, npm audit, Trivy (attempted). All under their own licences; no paid or copied template assets.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid2" style="gap:3.4mm; margin-bottom:2.2mm">
+    <div class="card sand">
+      <h3>Honest chronology</h3>
+      <ul class="small" style="margin-top:.6mm">
+        <li><strong>19–20 Dec 2026 — pre-existing prototype.</strong> ScopeSignal phases 0–6 were built before the official Round 2 build window: research and design docs, Spring Boot/React foundation, Gemini integration, evidence rules, clarification editor, response reconciliation, brief and hardening. A functional prototype already existed when Round 2 began.</li>
+        <li><strong>20 Dec 2026 — repository commits.</strong> Initial commit <code>3cb73ab</code>, plus deployment configuration and frontend design commits <code>951b9e9</code> and <code>11ef14d</code>.</li>
+        <li><strong>22–23 Dec 2026 — extension work.</strong> Client portal, invitation tokens, anonymous feedback/insights, clarity/ledger, PostgreSQL persistence, rate-limit/session hardening and persistence tests (commits <code>20d9c0d</code>, <code>16c0696</code>), recorded in <code>docs/PROGRESS.md</code>.</li>
+        <li><strong>24 Dec 2026 — Round 2 completion.</strong> Optimistic locking/migration V2, proxy-trust hardening, follow-up drafts, portal draft saving, full test reruns, live Render PostgreSQL wiring, production deploy, live E2E, API/security checks, restart persistence, scans, docs, screenshots and this PDF (commit <code>47ebf0a</code>).</li>
+        <li><strong>24 Dec 2026 — review page restored.</strong> Production was serving an older commit without the review UI; after redeploy, a backend bug that hid all consented reviews was fixed, <code>/reviews</code> and a prominent “Read client reviews” link were added, and the backend is pre-warmed on load. Re-verified live in a fresh private window and locally with a consenting synthetic review (commit <code>2f4fb03</code> and the docs commit).</li>
+      </ul>
+      <p class="tiny" style="margin:1.1mm 0 0">Git history and timestamps were not rewritten or backdated. Earlier commits contain fewer tests/features; page 9 reports the latest verified run.</p>
+    </div>
+    <div class="card">
+      <h3>Reused code, assets and evidence rules</h3>
+      <ul class="small" style="margin-top:.6mm">
+        <li><strong>Reused code:</strong> only the author’s earlier ScopeSignal prototype in this repository. No code, UI template or dataset from an unrelated project was copied.</li>
+        <li><strong>Assets:</strong> CSS-drawn artwork and icons; no stock photos or generated dashboard images. Every screenshot is from the real app on 24 December 2026; all except <code>14_public_reviews_page.png</code> (clearly captioned local mock-backed run with synthetic data) were captured from live production. The only edit is redaction of the live invitation token in the share-link screenshot.</li>
+        <li><strong>Synthetic data:</strong> all demo requests, answers, reviews and feedback in tests and screenshots are synthetic. No real client data is shown, and no fake testimonial or rating was seeded in production.</li>
+        <li><strong>No invented metrics:</strong> no fabricated accuracy percentages, user counts, ratings or testimonials. Public insights show an honest empty state until five real feedback submissions exist.</li>
+        <li><strong>Reference gap:</strong> the uploaded 15-page Round 1 proposal PDF was not found in the repository or workspace attachments available in this pass; continuity on page 3 relies on the project’s own specification documents.</li>
+        <li><strong>Residual limitations:</strong> free DB expiry 22 Jan 2027, Render cold starts, 2-hour idle session TTL, in-memory per-instance rate limits, tab-local portal drafts, single response per invitation, no separate brief pages/components section, missing duplicate/non-numeric conflict checks, incomplete base-image scan, regex-based anonymiser; live <code>/reviews</code> is empty until a real client consents.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout teal" style="padding:1.8mm 2.8mm; margin-bottom:1.6mm">
+    <div class="small"><strong>Declaration:</strong> I confirm that this submission describes my own work on ScopeSignal, that AI tools were used and are disclosed above, that the application was built on an earlier prototype as described, and that the test, scan and deployment results reported here are the results observed on 24 December 2026. Remaining limitations are stated rather than hidden.</div>
+  </div>
+  <div style="display:flex; justify-content:space-between; align-items:end; margin-top:.8mm">
+    <div><div style="font-family:Georgia,serif; font-size:12pt; color:#102f2b">Rishikesh Das</div><div class="tiny">Solo participant · Team SpeedVigilant · CodeWarriors India 2026</div></div>
+    <div class="tiny" style="text-align:right">ScopeSignal · Round 2 — The Build<br>24 December 2026</div>
+  </div>
+  <div class="pnum">12 · 12</div>
+</section>
+
+</body>
+</html>

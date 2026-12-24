@@ -11,6 +11,8 @@ Nothing becomes a confirmed requirement without backend checks and human review.
 Built for **CodeWarriors India 2026** (BuildX / We Code Coders), Full-Stack
 Product Engineering track, by **Team SpeedVigilant** (Rishikesh Das).
 
+**Live deployment (24 December 2026):** [scope-signal-gray.vercel.app](https://scope-signal-gray.vercel.app) · backend health [scopesignal-backend.onrender.com/api/health](https://scopesignal-backend.onrender.com/api/health) (`"persistence":"postgres"`, `"aiMode":"gemini"`) · [github.com/rishikeshdas887/ScopeSignal](https://github.com/rishikeshdas887/ScopeSignal).
+
 ## Current status
 
 Working product through Phase 6, hardened in the production hardening pass:
@@ -57,7 +59,8 @@ Working product through Phase 6, hardened in the production hardening pass:
   per 60 s, 120 other API requests per client per 60 s, and 40 non-GET session
   changes per session per 60 s. A limited request returns 429 `RATE_LIMITED`
   with a `Retry-After` header.
-- Planned next phases: shareable client portal and deployment.
+- Client reviews page: `/reviews` (also `/insights`) shows consented anonymous reviews as Palimpsest cards. **Read client reviews** is on the first screen and in the top bar; clients get a **Read client reviews** button after feedback. A consented review is shown immediately and anonymised.
+- Live deployment: Vercel frontend + Render backend + Render PostgreSQL 16.16 (free). The app pre-warms `/api/health` on load so a sleeping free backend starts while the visitor reads the first screen. GET requests retry only network/502/503/504 failures; application errors are never retried.
 
 ## Round 3 extension status
 
@@ -65,19 +68,19 @@ Three product improvements are now implemented on top of the existing workflow.
 
 | Capability | Implemented | Tested | Deployed | Notes |
 |---|---|---|---|---|
-| Cold-start safe wake flow (health GET retries, single analysis POST) | Yes | Yes | No (this pass) | Existing live deploy still has the earlier retry fix |
-| Interactive Client Response Portal (`/client/:token`) | Yes | Yes | No (this pass) | Invitation links, revoke, one response, approved questions only |
-| Clarity progress analytics + scope ledger/version compare | Yes | Yes | No (this pass) | Freelancer tab "6 · Clarity & ledger" |
-| Anonymous client satisfaction + public `/insights` | Yes | Yes | No (this pass) | Threshold 5 submissions; moderated consented comments only |
-| PostgreSQL persistence (sessions, invitations, feedback, scope events) | Yes | Yes (unit/snapshot) | No | Needs a free `DATABASE_URL` on Render; no live database tested yet |
+| Cold-start safe wake flow (health pre-warm + GET retries, single analysis POST) | Yes | Yes | Yes | Fresh private visit: `/api/health` pre-warm returned 200 on load; review page loaded in ~1.3 s when warm; wake copy shown if the server is asleep |
+| Interactive Client Response Portal (`/client/:token`) | Yes | Yes | Yes | Invitation links, revoke, one response, approved questions only, tab-local draft, published brief, "Leave a review" |
+| Clarity progress analytics + scope ledger/version compare | Yes | Yes | Yes | Freelancer tab "6 · Clarity & ledger" |
+| Anonymous client satisfaction + public `/insights` and `/reviews` | Yes | Yes | Yes | Consented reviews appear immediately and anonymised in the Palimpsest card; aggregate statistics and aggregate comments stay behind the 5-submission threshold / moderation |
+| PostgreSQL persistence (sessions, invitations, feedback, scope events) | Yes | Yes (unit, JDBC, live) | Yes | Render free PostgreSQL 16.16, Singapore; session, edited requirement, two responses and follow-up draft survived a Render restart; sessions expire after 2 h without updates |
 
 Important honesty notes:
-- Without `DATABASE_URL` the backend reports `"persistence":"memory"` in `/api/health`. Data is
-  lost on restart in that mode and the app does not claim it is saved permanently.
-- No database has been provisioned. To enable persistence set `DATABASE_URL`,
-  `DATABASE_USERNAME` and `DATABASE_PASSWORD` in the Render service environment.
-- Tests do not call Gemini or a live database.
-- Documentation: `docs/05-security-and-privacy.md`, `docs/06-database-and-deployment.md`.
+- Production persistence is PostgreSQL: `/api/health` returns `"persistence":"postgres"`. Without `DATABASE_URL` the backend reports `"persistence":"memory"` and data is lost on restart.
+- The Render PostgreSQL database is free and **expires on 22 January 2027, 22:09 UTC** (30-day limit). It uses Render's internal connection only; no card, billing or paid plan is used.
+- Render free web services sleep after inactivity; the first request can take 30–60 seconds. The page pre-warms health and shows a wake message. Sessions expire after 2 hours without updates.
+- Automated tests mock Gemini and never call the production database. JDBC integration tests run against a local PostgreSQL when `DATABASE_URL` is set; the verified run was 0 skipped.
+- Base container image OS-package scan did not complete in this pass (residual risk; see `docs/07-security-audit.md`).
+- Documentation: `docs/05-security-and-privacy.md`, `docs/06-database-and-deployment.md`, `docs/07-security-audit.md`, `docs/round2/round2-submission.html`.
 
 ### New REST endpoints
 
@@ -98,9 +101,10 @@ Public aggregate insights:
 - `POST /api/insights/feedback/{feedbackId}/moderation` header `X-Moderation-Key`, body `{ moderated }`
 
 ### Frontend routes
-- `/` workspace and new analysis
+- `/` role gate on a fresh visit, then workspace and new analysis
 - `/analysis/:sessionId` analysis workspace (tabs: Requirements, Clarifications, Client responses, Scope brief, Client portal, Clarity & ledger)
 - `/client/:token` client portal (no account)
+- `/reviews` public client reviews and satisfaction page (alias of `/insights`)
 - `/insights` anonymous satisfaction dashboard
 
 ## Stack
@@ -110,7 +114,7 @@ Public aggregate insights:
 | Frontend | React 19, TypeScript, Vite 8, hand-written CSS, Vitest |
 | Backend | Java 21, Spring Boot 4.1.1, Spring Web MVC, Jackson 3, Maven |
 | AI | Google Gemini REST `generateContent` with JSON schema (`gemini-3.5-flash-lite` by default) |
-| State | In-memory sessions by default; optional PostgreSQL persistence via `DATABASE_URL` (see `docs/06-database-and-deployment.md`) |
+| State | PostgreSQL persistence when `DATABASE_URL` is set (production); explicit in-memory fallback for development (see `docs/06-database-and-deployment.md`) |
 
 ## Repository layout
 
@@ -278,7 +282,7 @@ Automated tests never call the real Gemini API. The mock provider, fixed
 fixtures and a local mock HTTP server (`GeminiAiProviderTest`) are used instead.
 
 ```sh
-# Backend (JUnit 5)
+# Backend (JUnit 5; set DATABASE_URL to a disposable PostgreSQL for JDBC tests)
 cd backend
 mvn test
 
@@ -289,6 +293,8 @@ npm test
 # Typecheck and production build
 npm run build
 ```
+
+Verified on 24 December 2026: backend **179 tests in 30 classes, 0 failures/errors/skipped**; frontend **78 tests in 11 files**; production build passed. Live browser and API checks ran separately against production (see `docs/07-security-audit.md`).
 
 ## Sample request for demos
 
@@ -314,13 +320,8 @@ The same text is available in the app with the **Use sample request** button.
 - Rate limits are in memory per backend process. With more than one backend
   instance, limits are per instance. Set `RATE_LIMIT_TRUST_FORWARDED_HEADERS=true`
   only behind a reverse proxy that overwrites `X-Forwarded-For`.
-- Known limitations: sessions are in memory (a restart clears them); there is no
-  user login or account system (the session URL plus browser-tab token is the
-  access capability); rate limits are per process; duplicate and contradiction
-  checks are not implemented; unnumbered client answers are rejected unless the
-  freelancer maps answers to questions; conflict checks compare numbers only.
-  Google Gemini returned short 503 errors during testing; the backend retries
-  twice and the UI shows a retry message.
+- Known limitations: production sessions are stored in PostgreSQL and expire after 2 hours without updates (in-memory fallback clears on restart when `DATABASE_URL` is unset); there is no user login or account system (the session URL plus browser-tab token is the access capability); rate limits are per process; duplicate and contradiction checks beyond numbers are not implemented; unnumbered client answers are rejected unless the freelancer maps answers to questions; conflict checks compare numbers only; client portal drafts are stored in the browser tab only; each invitation accepts one response; the seeded free PostgreSQL database expires on 22 January 2027; base container image scanning was not completed. Google Gemini returned short 503 errors during testing; the backend retries twice and the UI shows a retry message.
+- Client reviews: only comments with explicit public consent are shown. They are anonymised (email, URL, phone, @handle removed) and appear immediately, even below the 5-submission statistics threshold. Aggregate comments additionally require moderation with `X-Moderation-Key`. No fake reviews or placeholder ratings are used; the live page shows an honest empty state until a real consenting review arrives.
 - The UI states clearly that request text is sent to Google Gemini for analysis
   when a key is configured. Do not paste secrets or passwords.
 
@@ -337,6 +338,8 @@ The same text is available in the app with the **Use sample request** button.
     technical review.
   - **Google Gemini API**: runtime AI integration for analysis of pasted
     request text.
+  - **Claude Code**: not used. **Stitch / CodeRabbit MCP**: not connected and not used.
+  - **Deployment and verification (24 Dec 2026)**: Freebuff assisted with the review-page fix, PostgreSQL wiring, live deployment, tests, scans and this documentation, using the existing Vercel and Render free accounts.
 - Libraries: Spring Boot, React, Vite, Vitest, Testing Library and Maven
   dependencies, all under their own open-source licences. No paid, proprietary
   or copied template assets are used.
@@ -348,3 +351,6 @@ The same text is available in the app with the **Use sample request** button.
 - [docs/03-ai-schema-and-evidence-rules.md](docs/03-ai-schema-and-evidence-rules.md)
 - [docs/04-ui-flow.md](docs/04-ui-flow.md)
 - [docs/PROGRESS.md](docs/PROGRESS.md)
+- [docs/07-security-audit.md](docs/07-security-audit.md)
+- Round 2 submission PDF: [ScopeSignal_Round2_Submission_SpeedVigilant.pdf](ScopeSignal_Round2_Submission_SpeedVigilant.pdf)
+- Round 2 submission source and screenshots: [docs/round2/](docs/round2/)

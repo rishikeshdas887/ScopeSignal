@@ -30,8 +30,12 @@
 - The feedback insert and invitation update run in one database transaction.
 - Client reviews (`reviews` in the satisfaction summary) are comments with explicit client
   consent (`consentPublic`). They appear at once, without waiting for moderation or the
-  statistics threshold. Moderated `comments` still require `moderated` set with
-  `X-Moderation-Key`.
+  statistics threshold (fixed 24 Dec 2026: previously `reviews` also required `moderated`,
+  which new feedback never set). Moderated aggregate `comments` still require `moderated`
+  set with `X-Moderation-Key`.
+- The public reviews page is available at `/reviews` and `/insights`. It exposes no session
+  ids, invitation ids, feedback ids or access tokens, and shows an honest empty state until
+  a real consenting review exists.
 - Public comments and reviews are passed through `Anonymizer` (emails, URLs, phone patterns
   and @handles become `[removed]`) and truncated.
 - Public satisfaction statistics stay hidden below `FEEDBACK_PUBLIC_THRESHOLD` (default 5).
@@ -47,3 +51,6 @@
 - Invalid database settings fail at startup with a clear error; credentials are not logged.
 - When no database is configured, `/api/health` reports `"persistence":"memory"` so the UI
   and operators do not treat the data as permanent.
+- Production uses Render PostgreSQL 16.16 (free, internal connection only). Sessions expire
+  after 2 hours without updates (`JdbcSessionRepository.findSession`), and invitations keep
+  their own 1–30 day expiry. The free Render database expires on 22 January 2027, 22:09 UTC.

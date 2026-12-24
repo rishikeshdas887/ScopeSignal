@@ -156,7 +156,7 @@ wrong token -> 403 `FORBIDDEN`. API responses also include
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/api/health` | – | `{ status: "UP", aiMode: "gemini" \| "mock" }` |
+| GET | `/api/health` | – | `{ status: "UP", service: "scopesignal-backend", persistence: "postgres" \| "memory", aiMode: "gemini" \| "mock" }` |
 | POST | `/api/analyses` | `{ requestText }` | 201 `{ session: SessionView, accessToken }`; the token appears only here |
 | GET | `/api/analyses/{id}` | – | `SessionView` (needs `X-Session-Token`) |
 | PUT | `/api/analyses/{id}/requirements/{reqId}` | `{ text, status?, category? }` | updated `Requirement` (evidence keeps the quote, sourceType becomes `FREELANCER_EDIT`, rules re-run: `EDITED_BY_FREELANCER` or `NEEDS_REVIEW`) |
