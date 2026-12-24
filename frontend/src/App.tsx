@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import RoleGate, { type UserRole } from './pages/RoleGate';
 import { waitForBackend } from './api/client';
 import PapercutCanyon from './components/PapercutCanyon';
 import TopBar from './components/TopBar';
-import AnalysisPage from './pages/AnalysisPage';
-import ClientAccessPage from './pages/ClientAccessPage';
-import ClientPortalPage from './pages/ClientPortalPage';
-import InsightsPage from './pages/InsightsPage';
-import RoleGate, { type UserRole } from './pages/RoleGate';
-import WorkspacePage from './pages/WorkspacePage';
+const AnalysisPage = lazy(() => import('./pages/AnalysisPage'));
+const ClientAccessPage = lazy(() => import('./pages/ClientAccessPage'));
+const ClientPortalPage = lazy(() => import('./pages/ClientPortalPage'));
+const InsightsPage = lazy(() => import('./pages/InsightsPage'));
+const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 
 function decodeSegment(value: string): string {
   try {
@@ -151,7 +151,9 @@ export default function App() {
       <div className="shell">
         {!gate && <TopBar onNavigate={navigate} minimal={clientArea} />}
         <div key={viewKey} className="view-stage">
-          {content}
+          <Suspense fallback={<div className="app-loading">Loading…</div>}>
+            {content}
+          </Suspense>
         </div>
       </div>
     </>

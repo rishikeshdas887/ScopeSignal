@@ -36,7 +36,7 @@ describe('App routing', () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Continue as freelancer/ }));
-    expect(screen.getByRole('heading', { name: 'Turn vague requests into clear scope.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Turn vague requests into clear scope.' })).toBeInTheDocument();
   });
 
   it('shows clear role-specific explanatory text on the role screen', () => {
@@ -61,7 +61,7 @@ describe('App routing', () => {
 
     await user.click(screen.getByRole('button', { name: /Continue as client/ }));
     expect(window.location.pathname).toBe('/client');
-    expect(screen.getByRole('heading', { name: 'Open your invitation' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Open your invitation' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Are you a freelancer or a client?' })).not.toBeInTheDocument();
   });
 
