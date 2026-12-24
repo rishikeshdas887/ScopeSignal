@@ -2886,14 +2886,14 @@ body {
 
 .role-gate-top {
   max-width: 760px;
-  margin: 0 auto clamp(24px, 4vh, 40px);
+  margin: 0 auto clamp(16px, 2.6vh, 28px);
 }
 
 .role-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: clamp(20px, 3.4vh, 34px);
+  margin-bottom: clamp(14px, 2.4vh, 24px);
   padding: 8px 18px 8px 9px;
   border: 1px solid rgba(120, 74, 38, 0.2);
   border-radius: 999px;
@@ -3130,9 +3130,35 @@ body {
   font-size: 0.9rem;
 }
 
-.role-reviews-link {
-  color: #3a1f16;
+.role-reviews-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 9px 18px;
+  border: 1px solid rgba(14, 90, 82, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.94);
+  color: #0e5a52;
+  font-size: 0.9rem;
   font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(74, 34, 18, 0.14);
+  transition:
+    gap 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.role-reviews-cta:hover {
+  gap: 12px;
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.role-reviews-cta:focus-visible {
+  outline: 3px solid rgba(14, 90, 82, 0.45);
+  outline-offset: 3px;
 }
 
 @keyframes role-card-in {

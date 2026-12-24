@@ -20,6 +20,11 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
           <span className="role-eyebrow">Scope clarification workspace</span>
           <h1>Are you a freelancer or a client?</h1>
           <p className="lede">Choose the side that matches you to open the right screen.</p>
+          {onOpenReviews && (
+            <button type="button" className="role-reviews-cta" onClick={onOpenReviews}>
+              Read client reviews <span aria-hidden="true">→</span>
+            </button>
+          )}
         </div>
 
         <div className="role-grid" role="group" aria-label="Choose your role">
@@ -134,11 +139,6 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
             Received an invitation link? Open it directly, or choose Client to paste it. Clients cannot
             create analyses or invitation links.
           </p>
-          {onOpenReviews && (
-            <button type="button" className="link-btn role-reviews-link" onClick={onOpenReviews}>
-              Read client reviews
-            </button>
-          )}
         </div>
       </div>
     </main>

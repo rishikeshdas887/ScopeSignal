@@ -209,7 +209,8 @@ describe('ClientPortalPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    render(<ClientPortalPage token="valid-token-value-1234567890" navigate={vi.fn()} />);
+    const navigate = vi.fn();
+    render(<ClientPortalPage token="valid-token-value-1234567890" navigate={navigate} />);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Website scope brief' })).toBeInTheDocument();
     expect(screen.getByText('The delivery deadline is not specified.')).toBeInTheDocument();
@@ -239,6 +240,10 @@ describe('ClientPortalPage', () => {
     const postCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
     const body = JSON.parse(String(postCall?.[1]?.body));
     expect(body).toEqual({ clarity: 4, usefulness: 5, accuracy: 4, overall: 5, consentPublic: false });
+
+    const reviewLink = screen.getByRole('button', { name: /Read client reviews/ });
+    await user.click(reviewLink);
+    expect(navigate).toHaveBeenCalledWith('/reviews');
   });
 
   it('requires a star rating for each feedback question', async () => {

@@ -239,16 +239,20 @@ class InvitationPortalTest {
                 new FeedbackSubmitRequest(5, 5, 5, 5, "Clear scope. Email me at client@example.com", true));
         String feedbackId = repo.listFeedback().get(0).id();
 
-        // Not visible before moderation.
+        // The consented review is public at once and anonymised; aggregate comments wait for moderation.
         ClientPortalService portal = portalService;
+        assertThat(insightsService.satisfaction().reviews()).hasSize(1);
+        assertThat(insightsService.satisfaction().reviews().get(0).comment())
+                .doesNotContain("client@example.com");
         assertThat(insightsService.satisfaction().comments()).isEmpty();
 
         assertApi(() -> feedbackService.moderate(feedbackId, "wrong-key", true), HttpStatus.FORBIDDEN, "FORBIDDEN");
         feedbackService.moderate(feedbackId, "moderation-key", true);
 
-        // Below threshold still hides details even when a comment is moderated.
+        // Below threshold still hides aggregate details even when a comment is moderated.
         assertThat(insightsService.satisfaction().sufficient()).isFalse();
         assertThat(insightsService.satisfaction().comments()).isEmpty();
+        assertThat(insightsService.satisfaction().reviews()).hasSize(1);
         assertThat(portal).isNotNull();
     }
 

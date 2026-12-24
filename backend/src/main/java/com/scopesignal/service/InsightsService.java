@@ -106,7 +106,7 @@ public class InsightsService {
         List<ReviewSummary> reviews = new ArrayList<>();
         for (int i = feedback.size() - 1; i >= 0; i--) {
             Feedback f = feedback.get(i);
-            if (!f.consentPublic() || !f.moderated() || f.comment() == null || f.comment().isBlank()) {
+            if (!f.consentPublic() || f.comment() == null || f.comment().isBlank()) {
                 continue;
             }
             String clean = Anonymizer.clean(f.comment());

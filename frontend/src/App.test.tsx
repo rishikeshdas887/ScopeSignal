@@ -123,12 +123,41 @@ describe('App routing', () => {
     render(<App />);
 
     await user.click(screen.getByRole('button', { name: 'Read client reviews' }));
-    expect(window.location.pathname).toBe('/insights');
+    expect(window.location.pathname).toBe('/reviews');
     expect(await screen.findByRole('heading', { name: 'Client insights' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'New analysis' }));
     expect(window.location.pathname).toBe('/');
     expect(screen.getByRole('heading', { name: 'Are you a freelancer or a client?' })).toBeInTheDocument();
+  });
+
+  it('opens the public review page directly at /reviews without the role gate', async () => {
+    window.history.replaceState({}, '', '/reviews');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          sufficient: false,
+          submissionCount: 0,
+          threshold: 5,
+          message: 'Client insights are being collected.',
+          label: 'No public statistics yet.',
+          overallAverage: null,
+          averages: {},
+          distribution: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+          trend: [],
+          comments: [],
+          reviews: [],
+        }),
+      }),
+    );
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Client insights' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Client reviews' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Are you a freelancer or a client?' })).not.toBeInTheDocument();
   });
 
   it('opens the invitation link pasted on the client screen and skips the role question', async () => {

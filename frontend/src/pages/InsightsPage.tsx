@@ -143,7 +143,11 @@ export default function InsightsPage() {
     return (
       <main className="page insights-page">
         <p role="status" aria-live="polite" className="loading-note">
-          Loading client insights…
+          Loading client reviews and insights…
+        </p>
+        <p className="field-help" style={{ textAlign: 'center', marginTop: '8px' }}>
+          First visit can take 30–60 seconds while the free server starts. This page waits and tries
+          again by itself.
         </p>
       </main>
     );

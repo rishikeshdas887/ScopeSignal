@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { waitForBackend } from './api/client';
 import PapercutCanyon from './components/PapercutCanyon';
 import TopBar from './components/TopBar';
 import AnalysisPage from './pages/AnalysisPage';
@@ -22,6 +23,7 @@ function knownPath(path: string): string {
     path === '/' ||
     path === '/client' ||
     path === '/insights' ||
+    path === '/reviews' ||
     /^\/analysis\/[^/]+$/.test(path) ||
     /^\/client\/[^/]+$/.test(path);
   return isKnown ? path : '/';
@@ -37,7 +39,7 @@ function initialRole(): UserRole | null {
 
 /** Routes a client may use: the invitation entry, the portal and the public reviews page. */
 function isClientRoute(to: string): boolean {
-  return to === '/' || to === '/client' || to.startsWith('/client/') || to === '/insights';
+  return to === '/' || to === '/client' || to.startsWith('/client/') || to === '/insights' || to === '/reviews';
 }
 
 export default function App() {
@@ -55,6 +57,15 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [path, role]);
+
+  // Free backend sleeps after inactivity. Start waking it as soon as the page opens,
+  // so the first click on the workspace or reviews page feels immediate.
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') {
+      return;
+    }
+    void waitForBackend().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (window.location.pathname !== path) {
@@ -111,12 +122,12 @@ export default function App() {
   } else if (path === '/client') {
     content = <ClientAccessPage navigate={navigate} onBack={backToStart} />;
     viewKey = 'client-access';
-  } else if (path === '/insights') {
+  } else if (path === '/insights' || path === '/reviews') {
     content = <InsightsPage />;
     viewKey = 'insights';
   } else if (path === '/') {
     if (role === null) {
-      content = <RoleGate onChoose={chooseRole} onOpenReviews={() => navigate('/insights')} />;
+      content = <RoleGate onChoose={chooseRole} onOpenReviews={() => navigate('/reviews')} />;
       viewKey = 'role-gate';
       gate = true;
     } else if (role === 'client') {

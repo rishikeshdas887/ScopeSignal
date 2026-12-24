@@ -78,10 +78,12 @@ class InsightsServiceTest {
         assertThat(hidden.reviews()).isEmpty();
 
         submitOneFeedback(4, 5, 3, 5, "Very helpful. Call me on 98765 43210 or a@b.com", true);
-        // A consented review still needs moderation before it can be public.
+        // A consented review appears at once (anonymised); aggregate comments still need moderation.
         SatisfactionSummary early = insightsService.satisfaction();
         assertThat(early.sufficient()).isTrue();
-        assertThat(early.reviews()).isEmpty();
+        assertThat(early.reviews()).hasSize(1);
+        assertThat(early.reviews().get(0).comment()).doesNotContain("98765").doesNotContain("a@b.com");
+        assertThat(early.comments()).isEmpty();
         SatisfactionSummary shown = insightsService.satisfaction();
         assertThat(shown.sufficient()).isTrue();
         assertThat(shown.submissionCount()).isEqualTo(5);
@@ -117,7 +119,9 @@ class InsightsServiceTest {
 
         SatisfactionSummary summary = insightsService.satisfaction();
         assertThat(summary.sufficient()).isFalse();
-        assertThat(summary.reviews()).isEmpty();
+        assertThat(summary.reviews()).hasSize(1);
+        assertThat(summary.reviews().get(0).comment()).isEqualTo("Clear and useful scope.");
+        assertThat(summary.comments()).isEmpty();
     }
 
     @Test

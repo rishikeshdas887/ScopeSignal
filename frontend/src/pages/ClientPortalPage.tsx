@@ -656,6 +656,13 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
           Thank you. Your feedback was received.
         </p>
       )}
+      {(feedbackAck || (view.feedbackRequested && feedbackDone)) && (
+        <div className="form-actions portal-reviews-actions">
+          <button type="button" className="btn btn-small" onClick={() => navigate('/reviews')}>
+            Read client reviews <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      )}
     </main>
   );
 }
