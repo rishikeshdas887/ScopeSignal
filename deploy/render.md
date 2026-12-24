@@ -43,6 +43,9 @@ The Dockerfile uses -Dserver.port=${PORT:-8081}.
 - Free web services sleep after 15 minutes of inactivity.
   The first request after sleep may take 30-60 seconds. The frontend pre-warms
   /api/health and shows wake copy; GET requests retry only network/502/503/504.
+- A GitHub Actions workflow (`.github/workflows/keep-alive.yml`) pings
+  https://scopesignal-backend.onrender.com/api/health every 5 minutes, so
+  the free backend never sleeps and cold starts are eliminated.
 - Sessions persist in PostgreSQL and expire after 2 hours without updates.
 - The free Render PostgreSQL database expires on 22 January 2027, 22:09 UTC and
   has no managed backup.

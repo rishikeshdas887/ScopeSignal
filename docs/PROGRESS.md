@@ -37,9 +37,12 @@ Newest entry on top. Keep entries short and factual.
 - Screenshots and PDF: live screenshots in `docs/round2/screenshots/`; 12-page
   `ScopeSignal_Round2_Submission_SpeedVigilant.pdf` generated from
   `docs/round2/round2-submission.html`.
-- Residual limitations: Render cold start (30–60 s), free PostgreSQL expiry 2027-01-22,
+- Residual limitations: free PostgreSQL expiry 2027-01-22,
   sessions expire after 2 h idle, base image scan incomplete, Google Drive/Form upload
   needs the user's Google account.
+- Backend sleep fixed: `.github/workflows/keep-alive.yml` pings the Render health
+  endpoint every 5 minutes via GitHub Actions, so the free backend never spins down
+  (workflow ran successfully on GitHub).
 
 
 ## Round 3 extension: portal, analytics, ledger, persistence (2026-12-22)
