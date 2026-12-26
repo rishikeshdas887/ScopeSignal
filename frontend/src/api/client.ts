@@ -15,6 +15,7 @@ import type {
   ResponseAnswerInput,
   SatisfactionSummary,
   ScopeBrief,
+  ScopeVersionComparison,
   SessionInsights,
   SessionView,
 } from './types';
@@ -425,6 +426,17 @@ export function submitClientFeedback(
 
 export function getSessionInsights(sessionId: string): Promise<SessionInsights> {
   return request<SessionInsights>(`/api/analyses/${encodeURIComponent(sessionId)}/insights`);
+}
+
+export function compareScopeVersions(
+  sessionId: string,
+  from: string,
+  to: string,
+): Promise<ScopeVersionComparison> {
+  const params = new URLSearchParams({ from, to });
+  return request<ScopeVersionComparison>(
+    `/api/analyses/${encodeURIComponent(sessionId)}/versions/compare?${params.toString()}`,
+  );
 }
 
 export function getSatisfaction(): Promise<SatisfactionSummary> {

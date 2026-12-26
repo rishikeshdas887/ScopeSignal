@@ -46,6 +46,8 @@ public class GeminiAiProvider implements AiProvider {
     private final String apiKey;
     private final String systemPrompt;
     private final JsonNode schema;
+    private final String reconciliationPrompt;
+    private final JsonNode reconciliationSchema;
     private final Sleeper sleeper;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
@@ -68,8 +70,10 @@ public class GeminiAiProvider implements AiProvider {
         factory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
         this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
         this.systemPrompt = readResource("ai/system-prompt.txt");
+        this.reconciliationPrompt = readResource("ai/reconciliation-prompt.txt");
         try {
             this.schema = mapper.readTree(readResource("ai/extraction-schema.json"));
+            this.reconciliationSchema = mapper.readTree(readResource("ai/reconciliation-schema.json"));
         } catch (JacksonException e) {
             throw new IllegalStateException("The bundled AI extraction schema is not valid JSON.");
         }
@@ -81,15 +85,42 @@ public class GeminiAiProvider implements AiProvider {
     }
 
     @Override
+    public boolean supportsReconciliation() {
+        return true;
+    }
+
+    @Override
     public String generateExtraction(String requestText) {
+        return generateJson(systemPrompt, schema,
+                "<client_request>\n" + escapeWrapperTag(requestText) + "\n</client_request>");
+    }
+
+    @Override
+    public String generateReconciliation(String payloadJson) {
+        String escaped = escapeClosingTag(payloadJson, "reconciliation_input");
+        return generateJson(reconciliationPrompt, reconciliationSchema,
+                "<reconciliation_input>\n" + escaped + "\n</reconciliation_input>");
+    }
+
+    /** Keeps untrusted input inside its data block by escaping a matching closing tag. */
+    static String escapeClosingTag(String text, String tag) {
+        if (text == null) {
+            return "";
+        }
+        return Pattern.compile("(?i)</" + Pattern.quote(tag) + ">")
+                .matcher(text)
+                .replaceAll("<\\\\/" + tag + ">");
+    }
+
+    private String generateJson(String prompt, JsonNode responseSchema, String wrappedUserText) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt))));
+        body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", prompt))));
         body.put("contents", List.of(Map.of(
                 "role", "user",
-                "parts", List.of(Map.of("text", "<client_request>\n" + escapeWrapperTag(requestText) + "\n</client_request>")))));
+                "parts", List.of(Map.of("text", wrappedUserText)))));
         Map<String, Object> generationConfig = new LinkedHashMap<>();
         generationConfig.put("responseMimeType", "application/json");
-        generationConfig.put("responseJsonSchema", schema);
+        generationConfig.put("responseJsonSchema", responseSchema);
         generationConfig.put("temperature", 0.1);
         body.put("generationConfig", generationConfig);
 

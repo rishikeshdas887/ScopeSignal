@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, getSessionInsights } from '../api/client';
-import type { ScopeVersion, ScopeVersionItem, SessionInsights } from '../api/types';
+import { ApiError, compareScopeVersions, getSessionInsights } from '../api/client';
+import type {
+  ScopeChange,
+  ScopeVersion,
+  ScopeVersionComparison,
+  ScopeVersionItem,
+  SessionInsights,
+} from '../api/types';
 
 const EVENT_LABEL: Record<string, string> = {
   ORIGINAL_SCOPE: 'Original scope',
@@ -16,6 +22,27 @@ const EVENT_LABEL: Record<string, string> = {
   UNRESOLVED_DECISION: 'Unresolved decision',
   BRIEF_EDITED: 'Brief edited',
   CLIENT_FEEDBACK: 'Client feedback',
+};
+
+const ORIGIN_LABEL: Record<string, string> = {
+  ORIGINAL_REQUEST: 'Original request',
+  FREELANCER_EDIT: 'Freelancer edit',
+  CLIENT_ANSWER: 'Client answer',
+  BRIEF_EDIT: 'Brief edit',
+  COMPARE: 'Comparison',
+};
+
+const CHANGE_LABEL: Record<string, string> = {
+  ADDED: 'Added',
+  REMOVED: 'Removed',
+  MODIFIED: 'Modified',
+  CLASSIFICATION_CHANGED: 'Classification changed',
+  ACCEPTANCE_CRITERIA_UPDATED: 'Acceptance criteria updated',
+  DEADLINE_UPDATED: 'Deadline updated',
+  DELIVERABLE_UPDATED: 'Deliverable updated',
+  BRIEF_EDITED: 'Brief edited',
+  RESOLVED_DECISION: 'Decision resolved',
+  UNRESOLVED_DECISION: 'New open decision',
 };
 
 interface DiffRow {
@@ -43,6 +70,72 @@ function diffVersions(a: ScopeVersion, b: ScopeVersion): DiffRow[] {
   });
 }
 
+function changeModifier(type: string): 'added' | 'removed' | 'modified' {
+  if (type === 'ADDED') return 'added';
+  if (type === 'REMOVED') return 'removed';
+  return 'modified';
+}
+
+function ChangeRow({ change }: { change: ScopeChange }) {
+  return (
+    <li className={`diff-row diff-${changeModifier(change.type)}`}>
+      <div className="change-head">
+        <span className="diff-tag">{CHANGE_LABEL[change.type] ?? change.type}</span>
+        {change.requirementId && <span className="req-id">{change.requirementId}</span>}
+        {change.origin && (
+          <span className="chip">{ORIGIN_LABEL[change.origin] ?? change.origin}</span>
+        )}
+      </div>
+      {(change.before || change.after) && (
+        <div className="diff-values">
+          {change.before && (
+            <span className="diff-old">
+              <span className="sr-only">Before: </span>− {change.before}
+            </span>
+          )}
+          {change.after && (
+            <span className="diff-new">
+              <span className="sr-only">After: </span>+ {change.after}
+            </span>
+          )}
+        </div>
+      )}
+      {change.explanation && <p className="change-explain">{change.explanation}</p>}
+      <p className="change-meta">
+        {change.sourceId && <span>Source: {change.sourceId}</span>}
+        {change.affectedDeliverable && (
+          <span>Affected deliverable: {change.affectedDeliverable}</span>
+        )}
+      </p>
+    </li>
+  );
+}
+
+function VersionMeta({ version, current }: { version: ScopeVersion; current: boolean }) {
+  return (
+    <div className="version-meta">
+      <div className="version-meta-head">
+        <strong>
+          {version.number ? `Version ${version.number}` : version.id}
+          {current ? ' · Current version' : ''}
+        </strong>
+        <time dateTime={version.timestamp}>{new Date(version.timestamp).toLocaleString()}</time>
+      </div>
+      <p className="change-meta">
+        {version.origin && <span className="chip">{ORIGIN_LABEL[version.origin] ?? version.origin}</span>}
+        <span>{version.items.length} requirements</span>
+        {version.changes && version.changes.length > 0 && (
+          <span>{version.changes.length} changes</span>
+        )}
+        {version.unresolvedDecisions && (
+          <span>{version.unresolvedDecisions.length} open decisions</span>
+        )}
+      </p>
+      {version.reason && <p className="panel-hint">{version.reason}</p>}
+    </div>
+  );
+}
+
 interface SessionInsightsTabProps {
   sessionId: string;
 }
@@ -53,6 +146,9 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
   const [error, setError] = useState<string | null>(null);
   const [versionA, setVersionA] = useState<string>('');
   const [versionB, setVersionB] = useState<string>('');
+  const [comparison, setComparison] = useState<ScopeVersionComparison | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -81,6 +177,34 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
       active = false;
     };
   }, [sessionId, reloadKey]);
+
+  useEffect(() => {
+    if (!versionA || !versionB) {
+      setComparison(null);
+      return;
+    }
+    let active = true;
+    setCompareLoading(true);
+    setCompareError(null);
+    compareScopeVersions(sessionId, versionA, versionB)
+      .then((result) => {
+        if (active) setComparison(result);
+      })
+      .catch((e) => {
+        if (active) {
+          setComparison(null);
+          setCompareError(
+            e instanceof ApiError ? e.message : 'Could not compare the selected versions.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setCompareLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionId, versionA, versionB, data]);
 
   const selectedA = useMemo(() => data?.versions.find((v) => v.id === versionA) ?? null, [data, versionA]);
   const selectedB = useMemo(() => data?.versions.find((v) => v.id === versionB) ?? null, [data, versionB]);
@@ -120,7 +244,10 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
     { label: 'Unanswered', value: data.unanswered, modifier: 'unanswered' },
   ];
   const maxStatus = Math.max(1, ...statusRows.map((r) => r.value));
-  const changedCount = diff.filter((r) => r.state !== 'same').length;
+  const localChangedCount = diff.filter((r) => r.state !== 'same').length;
+  const changedCount = comparison ? comparison.changes.length : localChangedCount;
+  const versions = data.versions;
+  const latestId = versions.length > 0 ? versions[versions.length - 1].id : '';
 
   return (
     <div className="insights-layout">
@@ -161,12 +288,12 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
           </div>
         </dl>
         <p className="field-help">
-          Resolution rate counts only fully answered approved questions. Partial, ambiguous, conflicting and
-          unanswered items stay unresolved.
+          Resolution rate counts only fully answered approved questions. Unresolved items stay visible in
+          the brief instead of being guessed.
         </p>
       </section>
 
-      <div className="insights-two-col">
+      <div className="insights-grid">
         <section className="card" aria-labelledby="status-dist-heading">
           <h2 id="status-dist-heading">Answer status</h2>
           <ul className="bar-list" aria-label="Answer status distribution">
@@ -258,7 +385,20 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
       </section>
 
       <section className="card" aria-labelledby="versions-heading">
-        <h2 id="versions-heading">Compare scope versions</h2>
+        <h2 id="versions-heading">Scope versions</h2>
+        <p className="panel-hint">
+          Every approved scope change creates an immutable numbered version. Choose any earlier version
+          and the current version to compare them.
+        </p>
+        {versions.length > 0 && (
+          <ol className="version-history" aria-label="Scope version history">
+            {versions.map((v) => (
+              <li key={v.id} className={v.id === latestId ? 'version-current' : ''}>
+                <VersionMeta version={v} current={v.id === latestId} />
+              </li>
+            ))}
+          </ol>
+        )}
         <div className="version-selects">
           <div className="field">
             <label htmlFor="version-a" className="field-label">
@@ -267,6 +407,7 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
             <select id="version-a" className="input" value={versionA} onChange={(e) => setVersionA(e.target.value)}>
               {data.versions.map((v) => (
                 <option key={v.id} value={v.id}>
+                  {v.number ? `v${v.number} · ` : ''}
                   {v.label}
                 </option>
               ))}
@@ -279,13 +420,50 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
             <select id="version-b" className="input" value={versionB} onChange={(e) => setVersionB(e.target.value)}>
               {data.versions.map((v) => (
                 <option key={v.id} value={v.id}>
+                  {v.number ? `v${v.number} · ` : ''}
                   {v.label}
                 </option>
               ))}
             </select>
           </div>
         </div>
-        {changedCount === 0 ? (
+
+        {selectedA && selectedB && (
+          <div className="version-compare-meta">
+            <VersionMeta version={selectedA} current={selectedA.id === latestId} />
+            <VersionMeta version={selectedB} current={selectedB.id === latestId} />
+          </div>
+        )}
+
+        {compareLoading && (
+          <p role="status" aria-live="polite" className="loading-note">
+            Comparing versions…
+          </p>
+        )}
+        {compareError && (
+          <p role="alert" className="alert alert-danger">
+            {compareError}
+          </p>
+        )}
+
+        {comparison && !compareError ? (
+          comparison.changes.length === 0 ? (
+            <p className="empty-state">No differences between the selected versions.</p>
+          ) : (
+            <>
+              <div className="change-summary">
+                <span className="chip">Added: {comparison.added}</span>
+                <span className="chip">Removed: {comparison.removed}</span>
+                <span className="chip">Modified: {comparison.modified}</span>
+              </div>
+              <ul className="diff-list" aria-label="Scope version differences">
+                {comparison.changes.map((change, index) => (
+                  <ChangeRow key={`${change.type}-${change.requirementId ?? index}-${index}`} change={change} />
+                ))}
+              </ul>
+            </>
+          )
+        ) : changedCount === 0 && !compareLoading ? (
           <p className="empty-state">No differences between the selected versions.</p>
         ) : (
           <ul className="diff-list" aria-label="Scope version differences">

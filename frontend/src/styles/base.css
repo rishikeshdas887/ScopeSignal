@@ -3699,3 +3699,77 @@ body {
     display: none;
   }
 }
+
+/* Scope version history and explained comparison */
+.version-history {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.version-history > li {
+  border: 1px solid var(--line, #d8e0dd);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface, #ffffff);
+}
+
+.version-history > li.version-current {
+  border-color: var(--teal, #0f5b55);
+}
+
+.version-meta-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.version-meta-head time {
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.version-compare-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.version-compare-meta .version-meta {
+  border: 1px solid var(--line, #d8e0dd);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.change-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.change-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.change-explain {
+  margin: 6px 0 2px;
+  font-size: 0.92rem;
+}
+
+.change-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}

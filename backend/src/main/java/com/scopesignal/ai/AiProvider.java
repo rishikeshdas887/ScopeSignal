@@ -14,4 +14,17 @@ public interface AiProvider {
      * @return raw JSON string matching ai/extraction-schema.json
      */
     String generateExtraction(String requestText);
+
+    /** True when this provider can also review client responses. */
+    default boolean supportsReconciliation() {
+        return false;
+    }
+
+    /**
+     * Reviews client answers against approved questions. The payload is untrusted
+     * data and the returned JSON must match ai/reconciliation-schema.json.
+     */
+    default String generateReconciliation(String payloadJson) {
+        throw new UnsupportedOperationException("Reconciliation is not supported by this AI provider.");
+    }
 }

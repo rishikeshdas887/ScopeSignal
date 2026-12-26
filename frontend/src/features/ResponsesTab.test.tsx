@@ -70,6 +70,7 @@ describe('ResponsesTab', () => {
     expect(within(dateCard).getByText('The answer gives a date or time frame.')).toBeInTheDocument();
     const modernCard = screen.getByRole('article', { name: "What does 'modern' mean for this project?" });
     expect(within(modernCard).getByText('Ambiguous', { selector: '.badge' })).toBeInTheDocument();
+    expect(screen.getByText('Deterministic rules')).toBeInTheDocument();
     expect(textarea).toHaveValue('');
   });
 
@@ -239,5 +240,55 @@ describe('ResponsesTab', () => {
     expect(await within(card).findByRole('alert')).toHaveTextContent(
       'must be copied from the client response',
     );
+  });
+
+  it('labels AI-assisted rounds and explains that a saved ambiguous answer becomes a draft follow-up', async () => {
+    const baseAnswer = sampleResponses()[0].answers[1];
+    const aiResponses: ClientResponse[] = [
+      {
+        ...sampleResponses()[0],
+        engine: 'ai-reconciler-v1+rule-reconciler-v2',
+        answers: [
+          {
+            ...baseAnswer,
+            id: 'a-1-2',
+            state: 'AMBIGUOUS',
+            suggestedState: 'FULLY_ANSWERED',
+            note: 'AI: the answer does not define what "modern" means.',
+          },
+        ],
+      },
+    ];
+    const savedAi: ClientResponse[] = [
+      {
+        ...aiResponses[0],
+        answers: [
+          {
+            ...aiResponses[0].answers[0],
+            interpretation: 'Client means a clean and modern style; details still unclear.',
+            state: 'AMBIGUOUS',
+          },
+        ],
+      },
+    ];
+    const fetchMock = mockFetchOk(() => ({ responses: savedAi }));
+    const user = userEvent.setup();
+    render(<Harness initial={{ ...sampleApprovedSession(), responses: aiResponses }} />);
+
+    expect(screen.getByText('AI-assisted + deterministic rules')).toBeInTheDocument();
+    const card = screen.getByRole('article', { name: "What does 'modern' mean for this project?" });
+    expect(within(card).getByText('AI suggestion: Fully answered')).toBeInTheDocument();
+    expect(within(card).getByText('AI: the answer does not define what "modern" means.')).toBeInTheDocument();
+    expect(
+      within(card).getByText(/Saving this answer creates a draft follow-up question in Clarifications/),
+    ).toBeInTheDocument();
+
+    const interpretation = within(card).getByLabelText('Interpretation');
+    await user.clear(interpretation);
+    await user.type(interpretation, 'Client means a clean and modern style; details still unclear.');
+    await user.click(within(card).getByRole('button', { name: 'Save answer review' }));
+
+    expect(await within(card).findByText('Answer review saved.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalled();
   });
 });

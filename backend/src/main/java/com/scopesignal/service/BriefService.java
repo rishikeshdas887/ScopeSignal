@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -72,9 +73,16 @@ public class BriefService {
             Map.entry(MissingTopic.DEVELOPER_RESPONSIBILITIES, "Developer responsibilities"));
 
     private final SessionStore store;
+    private final ScopeVersionService versionService;
 
     public BriefService(SessionStore store) {
+        this(store, new ScopeVersionService());
+    }
+
+    @Autowired
+    public BriefService(SessionStore store, ScopeVersionService versionService) {
         this.store = store;
+        this.versionService = versionService;
     }
 
     public synchronized ScopeBrief getBrief(String sessionId) {
@@ -160,7 +168,11 @@ public class BriefService {
         ScopeEvent event = edited.isEmpty() ? null : ScopeEvents.of(ScopeEvent.BRIEF_EDITED,
                 "FREELANCER_EDIT", null, null, null, String.join(", ", edited),
                 "Brief sections edited by the freelancer: " + String.join(", ", edited) + ".");
-        store.put(session.withBriefAndEdits(updated, edits, now).withEvent(event, now));
+        SessionState next = session.withBriefAndEdits(updated, edits, now).withEvent(event, now);
+        if (!edited.isEmpty()) {
+            next = versionService.recordBriefEdit(next, edited, now);
+        }
+        store.put(next);
         return updated;
     }
 

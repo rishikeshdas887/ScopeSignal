@@ -31,10 +31,11 @@ interface AnswerCardProps {
   sessionId: string;
   responseId: string;
   answer: ResponseAnswer;
+  engine: string;
   onSaved: (responses: ClientResponse[]) => void;
 }
 
-function AnswerCard({ sessionId, responseId, answer, onSaved }: AnswerCardProps) {
+function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCardProps) {
   const [state, setState] = useState<ResponseAnswerState>(answer.state);
   const [answerText, setAnswerText] = useState(answer.answerText);
   const [interpretation, setInterpretation] = useState(answer.interpretation);
@@ -57,6 +58,7 @@ function AnswerCard({ sessionId, responseId, answer, onSaved }: AnswerCardProps)
     applyToScope !== Boolean(answer.appliedRequirementId);
 
   const meta = STATE_META[answer.state];
+  const aiAssisted = engine.startsWith('ai-') || engine.startsWith('ai+');
 
   function changeState(next: ResponseAnswerState) {
     setState(next);
@@ -123,7 +125,7 @@ function AnswerCard({ sessionId, responseId, answer, onSaved }: AnswerCardProps)
         </span>
         {answer.suggestedState !== answer.state && (
           <span className="chip">
-            Rule suggestion: {STATE_META[answer.suggestedState].label}
+            {aiAssisted ? 'AI suggestion' : 'Rule suggestion'}: {STATE_META[answer.suggestedState].label}
           </span>
         )}
         {answer.appliedRequirementId && (
@@ -223,6 +225,12 @@ function AnswerCard({ sessionId, responseId, answer, onSaved }: AnswerCardProps)
       )}
       {dirty && !error && <p className="dirty-note">You have unsaved changes to this answer.</p>}
 
+      {state !== 'FULLY_ANSWERED' && (
+        <p className="field-help">
+          Saving this answer creates a draft follow-up question in Clarifications. You decide whether to
+          approve it before the client sees it.
+        </p>
+      )}
       <div className="answer-actions">
         <button type="button" className="btn btn-small btn-primary" onClick={save} disabled={busy || !dirty}>
           {busy ? 'Saving…' : 'Save answer review'}
@@ -296,7 +304,9 @@ export default function ResponsesTab({ session, onResponsesChange }: ResponsesTa
         <p className="panel-hint">
           Paste the client's answers exactly as you received them. Map each answer to its question below,
           or number the answers 1., 2., … in approved question order. Answers that cannot be matched with
-          confidence are not guessed. You review every answer before it enters the brief.
+          confidence are not guessed. When AI is configured it suggests interpretations, conflicts and
+          follow-up questions; deterministic rules check its evidence and nothing enters the scope without
+          your review.
         </p>
       </div>
 
@@ -403,6 +413,11 @@ export default function ResponsesTab({ session, onResponsesChange }: ResponsesTa
               <h3 id={`${response.id}-heading`}>
                 Round {response.round} · {new Date(response.receivedAt).toLocaleString()}
               </h3>
+              <span className={`chip ${response.engine.startsWith('ai-') || response.engine.startsWith('ai+') ? 'chip-approved' : ''}`}>
+                {response.engine.startsWith('ai-') || response.engine.startsWith('ai+')
+                  ? 'AI-assisted + deterministic rules'
+                  : 'Deterministic rules'}
+              </span>
             </div>
             <details className="response-raw">
               <summary>Show pasted client response</summary>
@@ -415,6 +430,7 @@ export default function ResponsesTab({ session, onResponsesChange }: ResponsesTa
                     sessionId={session.sessionId}
                     responseId={response.id}
                     answer={answer}
+                    engine={response.engine}
                     onSaved={onResponsesChange}
                   />
                 </li>

@@ -315,6 +315,20 @@ export interface ScopeEvent {
 export interface ScopeVersionItem {
   id: string;
   text: string;
+  status?: string | null;
+  category?: string | null;
+  reviewState?: string | null;
+}
+
+export interface ScopeChange {
+  type: string;
+  requirementId: string | null;
+  before: string | null;
+  after: string | null;
+  explanation: string;
+  origin: string | null;
+  sourceId: string | null;
+  affectedDeliverable: string | null;
 }
 
 export interface ScopeVersion {
@@ -322,6 +336,21 @@ export interface ScopeVersion {
   label: string;
   timestamp: string;
   items: ScopeVersionItem[];
+  number?: number;
+  origin?: string | null;
+  reason?: string | null;
+  sourceId?: string | null;
+  changes?: ScopeChange[];
+  unresolvedDecisions?: string[];
+}
+
+export interface ScopeVersionComparison {
+  from: ScopeVersion;
+  to: ScopeVersion;
+  changes: ScopeChange[];
+  added: number;
+  removed: number;
+  modified: number;
 }
 
 export interface SessionInsights {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -41,9 +42,16 @@ public class RequirementService {
     static final String NOTE_MISSING = "No quotation: this item describes information that is missing.";
 
     private final SessionStore store;
+    private final ScopeVersionService versionService;
 
     public RequirementService(SessionStore store) {
+        this(store, new ScopeVersionService());
+    }
+
+    @Autowired
+    public RequirementService(SessionStore store, ScopeVersionService versionService) {
         this.store = store;
+        this.versionService = versionService;
     }
 
     /** ACCEPT or REJECT one requirement flagged for review. */
@@ -149,7 +157,10 @@ public class RequirementService {
                 old.summary(), List.copyOf(requirements), old.ambiguities(), old.missingDecisions(),
                 old.questions(), old.model(), old.generatedAt());
         Instant now = Instant.now();
-        store.put(session.withAnalysis(updated, now).withEvent(event, now));
+        SessionState next = session.withAnalysis(updated, now).withEvent(event, now);
+        next = versionService.record(next, ScopeVersionService.ORIGIN_FREELANCER, event.description(),
+                event.requirementId(), now);
+        store.put(next);
     }
 
     /** Requirement rows created from a reviewed client answer are owned by the Client responses tab. */

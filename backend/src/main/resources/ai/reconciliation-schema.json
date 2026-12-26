@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "answers": {
+      "type": "array",
+      "description": "Interpretation of the client response for approved questions. Omit a question only when the response says nothing about it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "questionId": { "type": "string", "description": "The id of an approved question from the input list." },
+          "state": {
+            "type": "string",
+            "enum": ["FULLY_ANSWERED", "PARTIALLY_ANSWERED", "AMBIGUOUS", "CONFLICTING", "UNANSWERED"]
+          },
+          "evidenceQuote": {
+            "type": "string",
+            "description": "Exact substring copied from the client response that supports this answer. Empty only for UNANSWERED."
+          },
+          "interpretation": { "type": "string", "description": "Short draft wording for the scope brief." },
+          "reason": { "type": "string", "description": "Plain-language explanation of why this state was chosen." },
+          "candidateDecision": { "type": "string", "description": "Proposed decision wording for the scope, or an empty string when not needed." },
+          "missingDetails": { "type": "array", "items": { "type": "string" }, "description": "Specific details still missing. Empty when the answer is fully settled." },
+          "conflictsWith": { "type": "array", "items": { "type": "string" }, "description": "Ids of accepted requirements that conflict with the client answer. Empty unless state is CONFLICTING." },
+          "followUpQuestion": { "type": "string", "description": "One focused follow-up question for the client when the answer is not fully settled. Empty if not needed." },
+          "followUpReason": { "type": "string", "description": "Why the follow-up question matters." }
+        },
+        "required": ["questionId", "state", "evidenceQuote", "interpretation", "reason", "candidateDecision", "missingDetails", "conflictsWith", "followUpQuestion", "followUpReason"]
+      }
+    }
+  },
+  "required": ["answers"]
+}

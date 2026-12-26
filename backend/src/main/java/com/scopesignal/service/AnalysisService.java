@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class AnalysisService {
     private final MissingDecisionAnalyzer missingDecisionAnalyzer;
     private final QuestionBuilder questionBuilder;
     private final SessionStore store;
+    private final ScopeVersionService versionService;
     private final int minChars;
     private final int maxChars;
 
@@ -53,6 +55,22 @@ public class AnalysisService {
             MissingDecisionAnalyzer missingDecisionAnalyzer,
             QuestionBuilder questionBuilder,
             SessionStore store,
+            int minChars,
+            int maxChars) {
+        this(aiProvider, parser, validator, ambiguityDetector, missingDecisionAnalyzer, questionBuilder,
+                store, new ScopeVersionService(), minChars, maxChars);
+    }
+
+    @Autowired
+    public AnalysisService(
+            AiProvider aiProvider,
+            AiOutputParser parser,
+            EvidenceValidator validator,
+            AmbiguityDetector ambiguityDetector,
+            MissingDecisionAnalyzer missingDecisionAnalyzer,
+            QuestionBuilder questionBuilder,
+            SessionStore store,
+            ScopeVersionService versionService,
             @Value("${scopesignal.limits.request-min-chars:100}") int minChars,
             @Value("${scopesignal.limits.request-max-chars:20000}") int maxChars) {
         this.aiProvider = aiProvider;
@@ -62,6 +80,7 @@ public class AnalysisService {
         this.missingDecisionAnalyzer = missingDecisionAnalyzer;
         this.questionBuilder = questionBuilder;
         this.store = store;
+        this.versionService = versionService;
         this.minChars = minChars;
         this.maxChars = maxChars;
     }
@@ -107,6 +126,7 @@ public class AnalysisService {
         }
         SessionState state = new SessionState(sessionId, now, now, requestText, result, null,
                 SessionTokens.hashToken(accessToken), List.of(), null, events);
+        state = versionService.recordInitial(state, now);
         store.put(state);
         // The raw access token is returned only in this create response.
         return new CreatedAnalysis(toView(state), accessToken);

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -19,11 +20,13 @@ import com.scopesignal.model.Invitation;
 import com.scopesignal.model.Requirement;
 import com.scopesignal.model.ResponseAnswer;
 import com.scopesignal.model.ResponseAnswerState;
+import com.scopesignal.model.ScopeChange;
 import com.scopesignal.model.ScopeEvent;
 import com.scopesignal.model.ScopeVersion;
 import com.scopesignal.model.ScopeVersionItem;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.web.dto.ReviewSummary;
+import com.scopesignal.web.dto.ScopeVersionComparison;
 import com.scopesignal.web.dto.SatisfactionSummary;
 import com.scopesignal.web.dto.SessionInsights;
 import com.scopesignal.web.dto.TrendPoint;
@@ -177,7 +180,139 @@ public class InsightsService {
                 buildVersions(session));
     }
 
+    public List<ScopeVersion> versions(String sessionId) {
+        SessionState session = store.get(sessionId).orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND, "NOT_FOUND", "This analysis session was not found. It may have expired."));
+        return buildVersions(session);
+    }
+
+    /** Compares any two stored versions. Defaults to the first and latest versions. */
+    public ScopeVersionComparison compare(String sessionId, String fromId, String toId) {
+        SessionState session = store.get(sessionId).orElseThrow(() -> new ApiException(
+                HttpStatus.NOT_FOUND, "NOT_FOUND", "This analysis session was not found. It may have expired."));
+        List<ScopeVersion> all = buildVersions(session);
+        if (all.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No scope versions exist for this analysis yet.");
+        }
+        ScopeVersion from = findVersion(all, fromId);
+        ScopeVersion to = findVersion(all, toId);
+        if (from == null) {
+            from = all.get(0);
+        }
+        if (to == null) {
+            to = all.get(all.size() - 1);
+        }
+        if (fromId != null && !fromId.isBlank() && findVersion(all, fromId) == null) {
+            throw versionNotFound();
+        }
+        if (toId != null && !toId.isBlank() && findVersion(all, toId) == null) {
+            throw versionNotFound();
+        }
+        List<ScopeChange> changes = ScopeVersionService.diff(from.items(), from.unresolvedDecisions(),
+                to.items(), to.unresolvedDecisions(), "COMPARE",
+                "Comparing " + from.label() + " with " + to.label() + ".", null);
+        changes = attributeChanges(changes, all, all.indexOf(from), all.indexOf(to));
+        int added = 0;
+        int removed = 0;
+        int modified = 0;
+        for (ScopeChange c : changes) {
+            switch (c.type()) {
+                case ScopeChange.ADDED -> added++;
+                case ScopeChange.REMOVED -> removed++;
+                case ScopeChange.MODIFIED, ScopeChange.CLASSIFICATION_CHANGED,
+                        ScopeChange.ACCEPTANCE_CRITERIA_UPDATED, ScopeChange.DEADLINE_UPDATED,
+                        ScopeChange.DELIVERABLE_UPDATED -> modified++;
+                default -> { }
+            }
+        }
+        return new ScopeVersionComparison(from, to, changes, added, removed, modified);
+    }
+
+    /**
+     * Replaces generic comparison wording with the stored explanation, origin and source of the
+     * version that actually produced each change. This keeps client answers and freelancer actions
+     * traceable when two non-adjacent versions are compared.
+     */
+    private static List<ScopeChange> attributeChanges(List<ScopeChange> changes, List<ScopeVersion> all,
+                                                       int fromIndex, int toIndex) {
+        if (fromIndex < 0 || toIndex <= fromIndex) {
+            return changes;
+        }
+        List<ScopeChange> recorded = new ArrayList<>();
+        for (int i = fromIndex + 1; i <= toIndex && i < all.size(); i++) {
+            recorded.addAll(all.get(i).changes());
+        }
+        List<ScopeChange> result = new ArrayList<>();
+        for (ScopeChange change : changes) {
+            ScopeChange source = null;
+            for (int i = recorded.size() - 1; i >= 0; i--) {
+                ScopeChange candidate = recorded.get(i);
+                if (matches(change, candidate)) {
+                    source = candidate;
+                    break;
+                }
+            }
+            if (source == null) {
+                result.add(change);
+            } else {
+                result.add(new ScopeChange(
+                        change.type(), change.requirementId(), change.before(), change.after(),
+                        source.explanation(), source.origin(), source.sourceId(),
+                        source.affectedDeliverable() != null ? source.affectedDeliverable() : change.affectedDeliverable()));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static boolean matches(ScopeChange change, ScopeChange recorded) {
+        if (change.requirementId() != null) {
+            if (!change.requirementId().equals(recorded.requirementId())) {
+                return false;
+            }
+            if (ScopeChange.ADDED.equals(change.type())) {
+                return ScopeChange.ADDED.equals(recorded.type());
+            }
+            if (ScopeChange.REMOVED.equals(change.type())) {
+                return ScopeChange.REMOVED.equals(recorded.type());
+            }
+            return ScopeChange.MODIFIED.equals(recorded.type())
+                    || ScopeChange.CLASSIFICATION_CHANGED.equals(recorded.type())
+                    || ScopeChange.ACCEPTANCE_CRITERIA_UPDATED.equals(recorded.type())
+                    || ScopeChange.DEADLINE_UPDATED.equals(recorded.type())
+                    || ScopeChange.DELIVERABLE_UPDATED.equals(recorded.type());
+        }
+        if (ScopeChange.UNRESOLVED_DECISION.equals(change.type())) {
+            return ScopeChange.UNRESOLVED_DECISION.equals(recorded.type())
+                    && Objects.equals(change.after(), recorded.after());
+        }
+        if (ScopeChange.RESOLVED_DECISION.equals(change.type())) {
+            return ScopeChange.RESOLVED_DECISION.equals(recorded.type())
+                    && Objects.equals(change.before(), recorded.before());
+        }
+        return false;
+    }
+
+    private static ScopeVersion findVersion(List<ScopeVersion> versions, String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        for (ScopeVersion v : versions) {
+            if (v.id().equals(id)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    private static ApiException versionNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "This scope version was not found.");
+    }
+
+    /** Returns the persisted immutable versions, or reconstructs versions for older event-only sessions. */
     List<ScopeVersion> buildVersions(SessionState session) {
+        if (session.scopeVersions() != null && !session.scopeVersions().isEmpty()) {
+            return session.scopeVersions();
+        }
         List<ScopeEvent> events = session.events();
         LinkedHashMap<String, String> current = new LinkedHashMap<>();
         for (Requirement r : session.analysis().requirements()) {

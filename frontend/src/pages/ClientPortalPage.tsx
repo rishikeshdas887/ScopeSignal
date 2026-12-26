@@ -564,7 +564,10 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
             <button type="button" className="btn btn-primary" onClick={sendAnswers} disabled={submitting}>
               {submitting ? 'Sending…' : 'Send answers'}
             </button>
-            <span className="field-help">You can send one response with this link.</span>
+            <span className="field-help">
+              Your answers are saved as a draft in this browser tab until you send them. You can send one
+              response with this link.
+            </span>
           </div>
         </section>
       )}

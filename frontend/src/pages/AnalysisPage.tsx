@@ -325,6 +325,23 @@ export default function AnalysisPage({ sessionId, navigate }: AnalysisPageProps)
     };
   }, [sessionId]);
 
+  // Refresh server state when the freelancer opens a tab that receives client or history data,
+  // so a response submitted through the portal appears without a full page reload.
+  useEffect(() => {
+    if (tab !== 'responses' && tab !== 'share' && tab !== 'insights') {
+      return;
+    }
+    let active = true;
+    getAnalysis(sessionId)
+      .then((data) => {
+        if (active) setSession(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [tab, sessionId]);
+
   if (loading) {
     return (
       <main className="page">

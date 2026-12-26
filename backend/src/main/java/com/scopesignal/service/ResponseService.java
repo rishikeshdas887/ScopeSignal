@@ -4,12 +4,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import com.scopesignal.ai.AiReconciliation;
 import com.scopesignal.error.ApiException;
 import com.scopesignal.model.AnalysisResult;
 import com.scopesignal.model.AnswerType;
@@ -46,10 +50,20 @@ public class ResponseService {
 
     private final SessionStore store;
     private final ResponseReconciler reconciler;
+    private final ScopeVersionService versionService;
+    private final ResponseReconciliationAdvisor advisor;
 
     public ResponseService(SessionStore store, ResponseReconciler reconciler) {
+        this(store, reconciler, new ScopeVersionService(), ResponseReconciliationAdvisor.disabled());
+    }
+
+    @Autowired
+    public ResponseService(SessionStore store, ResponseReconciler reconciler,
+                           ScopeVersionService versionService, ResponseReconciliationAdvisor advisor) {
         this.store = store;
         this.reconciler = reconciler;
+        this.versionService = versionService;
+        this.advisor = advisor;
     }
 
     /** Adds one round of client answers and reconciles it against approved questions. */
@@ -82,20 +96,95 @@ public class ResponseService {
         List<ClientResponse> existing = session.responses();
         int round = existing.size() + 1;
         List<ResponseAnswer> reconciled;
+        AiReconciliation preParsed = null;
         try {
             reconciled = reconciler.reconcile(
                     responseText, approved, session.analysis().requirements(), round, explicitAnswers);
         } catch (ResponseReconciler.MappingException e) {
-            throw invalid(e.field(), e.getMessage());
+            // AI-assisted mapping is attempted only when no explicit mapping was supplied and AI is available.
+            boolean canTryAi = advisor.available() && (explicitAnswers == null || explicitAnswers.isEmpty());
+            if (!canTryAi) {
+                throw invalid(e.field(), e.getMessage());
+            }
+            Optional<AiReconciliation> analyzed =
+                    advisor.analyze(responseText, approved, session.analysis().requirements(), List.of());
+            if (analyzed.isEmpty()) {
+                throw invalid(e.field(), e.getMessage());
+            }
+            List<ResponseAnswerInput> mapped = advisor.mappingInputs(analyzed.get());
+            if (mapped.isEmpty()) {
+                throw invalid(e.field(), e.getMessage());
+            }
+            try {
+                reconciled = reconciler.reconcile(
+                        responseText, approved, session.analysis().requirements(), round, mapped);
+            } catch (ResponseReconciler.MappingException again) {
+                throw invalid(e.field(), e.getMessage());
+            }
+            preParsed = analyzed.get();
         }
+        ResponseReconciliationAdvisor.Result refined;
+        final List<ResponseAnswer> ruleAnswers = reconciled;
+        if (preParsed != null) {
+            refined = advisor.merge(responseText, ruleAnswers, preParsed);
+        } else {
+            Optional<AiReconciliation> analyzed =
+                    advisor.analyze(responseText, approved, session.analysis().requirements(), ruleAnswers);
+            refined = analyzed.map(ai -> advisor.merge(responseText, ruleAnswers, ai))
+                    .orElseGet(() -> ResponseReconciliationAdvisor.Result.rules(ruleAnswers));
+        }
+        reconciled = refined.answers();
+        String engine = refined.aiUsed() ? ResponseReconciliationAdvisor.AI_ENGINE : ResponseReconciler.ENGINE;
+
+        // AI-suggested follow-ups are stored as unapproved draft questions for freelancer review.
+        AnalysisResult oldAnalysis = session.analysis();
+        List<ClarificationQuestion> questions = new ArrayList<>(oldAnalysis.questions());
+        Map<String, ResponseAnswer> answerById = new LinkedHashMap<>();
+        for (ResponseAnswer a : reconciled) {
+            answerById.put(a.id(), a);
+        }
+        for (Map.Entry<String, ResponseReconciliationAdvisor.FollowUp> entry : refined.followUps().entrySet()) {
+            if (questions.size() >= QuestionService.MAX_QUESTIONS) {
+                break;
+            }
+            String followUpId = "q-followup-" + entry.getKey();
+            if (questions.stream().anyMatch(q -> q.id().equals(followUpId))) {
+                continue;
+            }
+            ResponseAnswer answer = answerById.get(entry.getKey());
+            if (answer == null) {
+                continue;
+            }
+            ClarificationQuestion source = oldAnalysis.questions().stream()
+                    .filter(q -> q.id().equals(answer.questionId())).findFirst().orElse(null);
+            questions.add(new ClarificationQuestion(
+                    followUpId,
+                    entry.getValue().text(),
+                    entry.getValue().reason(),
+                    source != null ? source.priority() : Priority.HIGH,
+                    "AI suggested this follow-up because the answer is not fully settled. Review it before use.",
+                    source != null ? source.answerType() : AnswerType.FREE_TEXT,
+                    source != null ? source.options() : List.of(),
+                    source != null && source.allowOther(),
+                    true,
+                    answer.relatedRequirementIds() == null ? List.of() : answer.relatedRequirementIds(),
+                    false,
+                    "AI_FOLLOW_UP",
+                    questions.size()));
+        }
+        AnalysisResult updatedAnalysis = questions.size() == oldAnalysis.questions().size()
+                ? oldAnalysis
+                : new AnalysisResult(oldAnalysis.summary(), oldAnalysis.requirements(), oldAnalysis.ambiguities(),
+                        oldAnalysis.missingDecisions(), List.copyOf(questions), oldAnalysis.model(),
+                        oldAnalysis.generatedAt());
         ClientResponse created = new ClientResponse(
-                "resp-" + round, round, Instant.now().toString(), responseText, ResponseReconciler.ENGINE, reconciled);
+                "resp-" + round, round, Instant.now().toString(), responseText, engine, reconciled);
         List<ClientResponse> updated = new ArrayList<>(existing);
         updated.add(created);
         Instant now = Instant.now();
         ScopeEvent event = ScopeEvents.of(ScopeEvent.CLIENT_RESPONSE, "CLIENT_ANSWER", null, null, null, null,
                 "Client response round " + round + " received with " + reconciled.size() + " answers.");
-        return session.withResponses(List.copyOf(updated), now).withEvent(event, now);
+        return session.withAnalysisAndResponses(updatedAnalysis, List.copyOf(updated), now).withEvent(event, now);
     }
 
     public synchronized List<ClientResponse> addResponse(
@@ -203,7 +292,9 @@ public class ResponseService {
         // It is never sent to the client until the freelancer reviews and approves it.
         List<ClarificationQuestion> questions = new ArrayList<>(old.questions());
         String followUpId = "q-followup-" + current.id();
-        questions.removeIf(q -> q.id().equals(followUpId) && !q.approved());
+        if (state == ResponseAnswerState.FULLY_ANSWERED) {
+            questions.removeIf(q -> q.id().equals(followUpId) && !q.approved());
+        }
         if (state != ResponseAnswerState.FULLY_ANSWERED
                 && questions.size() < QuestionService.MAX_QUESTIONS
                 && questions.stream().noneMatch(q -> q.id().equals(followUpId))) {
@@ -248,8 +339,11 @@ public class ResponseService {
                     null, null, "Reviewed client answer for " + current.questionId() + " as " + state + ".");
         }
         Instant now = Instant.now();
-        store.put(session.withAnalysisAndResponses(updatedAnalysis, List.copyOf(updatedResponses), now)
-                .withEvent(event, now));
+        SessionState next = session.withAnalysisAndResponses(updatedAnalysis, List.copyOf(updatedResponses), now)
+                .withEvent(event, now);
+        next = versionService.record(next, ScopeVersionService.ORIGIN_CLIENT, event.description(),
+                current.questionId(), now);
+        store.put(next);
         return List.copyOf(updatedResponses);
     }
 
