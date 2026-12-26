@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ScopeSignal — Round 3 Submission — Team SpeedVigilant</title>
+<style>
+  @page { size: A4; margin: 13mm 12mm 14mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body {
+    font-family: "DejaVu Sans", Arial, Helvetica, sans-serif;
+    color: #1f2a28; font-size: 8.6pt; line-height: 1.42;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1, h2, h3, h4 { font-family: Georgia, "DejaVu Serif", serif; color: #102f2b; margin: 0; }
+  h1 { font-size: 24pt; line-height: 1.06; letter-spacing: -.01em; margin: 0 0 2mm; }
+  h2 { font-size: 16pt; margin: 0 0 1.5mm; line-height: 1.12; }
+  h3 { font-size: 11pt; margin: 0 0 1.2mm; }
+  h4 { font-size: 9.2pt; margin: 0 0 1mm; }
+  p { margin: 0 0 2mm; }
+  strong { color: #102f2b; }
+  ul { margin: 1mm 0 0; padding-left: 4.4mm; }
+  li { margin-bottom: .9mm; }
+  a { color: #0e5a52; }
+  .section { break-before: page; page-break-before: always; }
+  .cover { break-before: auto; page-break-before: auto; }
+  .kicker { display: inline-block; background: #e2f1ec; color: #0e5a52; border: 1px solid #bfded5;
+    border-radius: 20px; padding: .8mm 3mm; font-size: 6.8pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .lead { color: #4e5b57; font-size: 9.3pt; margin: 0 0 3.5mm; max-width: 178mm; }
+  .muted { color: #5d6965; }
+  .small { font-size: 7.5pt; line-height: 1.36; }
+  .tiny { font-size: 6.9pt; line-height: 1.32; color: #66716d; }
+  .card { background: #fff; border: 1px solid #e1d9cb; border-radius: 3mm; padding: 3mm 3.6mm; }
+  .card.sand { background: #f4ede1; border-color: #e3d6c2; }
+  .card.teal { background: #0e5a52; border-color: #0b4a43; color: #f2f7f5; }
+  .card.teal h3, .card.teal h4 { color: #fff; }
+  .card.teal strong { color: #fff; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3.2mm; }
+  .tag { display: inline-block; border-radius: 10px; padding: .35mm 2.2mm; font-size: 6.8pt; font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
+  .ok { background: #e0f0e8; color: #1b5e46; }
+  .partial { background: #fdf0d5; color: #8a5a10; }
+  .miss { background: #f7e1dc; color: #8d3527; }
+  .info { background: #e5e9f7; color: #34457f; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 2mm; }
+  th, td { text-align: left; vertical-align: top; padding: 1.2mm 1.7mm; border-bottom: 1px solid #e4dccf; }
+  th { font-size: 6.9pt; text-transform: uppercase; letter-spacing: .06em; color: #5d6965; border-bottom: 1.2px solid #cfc5b5; }
+  td { font-size: 7.6pt; line-height: 1.34; }
+  .statrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4mm; margin: 3mm 0; }
+  .stat { background: #fff; border: 1px solid #e1d8c9; border-radius: 2.4mm; padding: 2.4mm 2.8mm; }
+  .stat b { display: block; font-family: Georgia, serif; font-size: 15pt; color: #0e5a52; line-height: 1.1; }
+  .stat span { font-size: 6.9pt; color: #5d6965; display: block; margin-top: .7mm; line-height: 1.28; }
+  .callout { border-left: 2.4mm solid #d9773b; background: #fbf0e4; padding: 2.4mm 3.2mm; border-radius: 0 2mm 2mm 0; margin: 2mm 0; }
+  .callout.teal { border-left-color: #0e5a52; background: #e8f2ee; }
+  .health { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 7pt; background: #102f2b; color: #d9f2e8; border-radius: 1.8mm; padding: 2mm 2.6mm; white-space: pre-wrap; word-break: break-all; }
+  figure { margin: 0 0 3mm; break-inside: avoid; page-break-inside: avoid; }
+  .shot { width: 100%; border-radius: 2mm; border: 1px solid #d9cfbf; display: block; background: #f0e8da; }
+  figcaption { font-size: 6.8pt; color: #596560; margin-top: 1mm; line-height: 1.3; }
+  .cover { background: radial-gradient(circle at 83% 5%, #f3c99d 0, #f3c99d 17%, transparent 17.3%),
+                      radial-gradient(circle at 88% 11%, #e9ad7a 0, #e9ad7a 23%, transparent 23.3%),
+                      linear-gradient(135deg, #fbf6ee 0%, #f7efe2 55%, #f2e5d2 100%);
+           border-radius: 2mm; padding: 11mm 11mm 9mm; margin-bottom: 5mm; }
+  .cover .brand { display: flex; justify-content: space-between; align-items: center; font-size: 6.8pt; letter-spacing: .12em; text-transform: uppercase; color: #0e5a52; font-weight: 700; }
+  .cover h1 { font-size: 48pt; line-height: .98; letter-spacing: -.025em; margin: 10mm 0 2.6mm; }
+  .cover .sub { font-family: Georgia, serif; font-size: 15.5pt; color: #0e5a52; margin-bottom: 2.4mm; }
+  .cover .tagline { font-size: 9.4pt; color: #4f5c57; max-width: 155mm; margin-bottom: 5mm; }
+  .cover .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8mm 5mm; background: rgba(255,255,255,.84); border: 1px solid #e2d6c4; border-radius: 3mm; padding: 3.4mm 4mm; }
+  .cover .meta div { font-size: 7.9pt; line-height: 1.36; }
+  .cover .meta span { display: block; font-size: 6.3pt; text-transform: uppercase; letter-spacing: .1em; color: #6b756f; font-weight: 700; margin-bottom: .4mm; }
+  .cover .meta a { word-break: break-all; text-decoration: none; font-weight: 700; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; margin: 2.5mm 0; }
+  .flow .node { background: #fff; border: 1px solid #d9cfbf; border-radius: 2.4mm; padding: 2.2mm 2.2mm; font-size: 7pt; line-height: 1.3; }
+  .flow .node b { display: block; color: #0e5a52; font-size: 7.4pt; margin-bottom: .7mm; }
+  .flow .node.accent { background: #e8f2ee; border-color: #b9d9cf; }
+  .checks { list-style: none; padding-left: 0; margin: 1mm 0 0; }
+  .checks li { padding-left: 4.8mm; position: relative; margin-bottom: 1mm; }
+  .checks li:before { content: "✓"; position: absolute; left: 0; top: 0; color: #0e5a52; font-weight: 700; }
+  .twocol { display: grid; grid-template-columns: 1.04fr .96fr; gap: 4mm; }
+  .imgrow { display: grid; grid-template-columns: 1fr 1fr; gap: 3.2mm; align-items: start; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 1.4mm; margin-top: 1.4mm; }
+  .pill { background: #fff; border: 1px solid #ded4c4; border-radius: 10px; padding: .45mm 2mm; font-size: 6.7pt; }
+  .pagefoot { margin-top: 5mm; padding-top: 1.6mm; border-top: 1px solid #dfd6c7; font-size: 6.7pt; color: #7c847f; display: flex; justify-content: space-between; }
+  .nobreak { break-inside: avoid; page-break-inside: avoid; }
+  .card, .callout, .health { break-inside: avoid; page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="brand"><div>◆ ScopeSignal</div><div>CodeWarriors India 2026 · Round 3 Submission</div></div>
+  <h1>ScopeSignal</h1>
+  <div class="sub">Secure clarification. Guarded AI reconciliation. Versioned scope.</div>
+  <p class="tagline">ScopeSignal turns a vague client request into an evidence-backed, editable scope brief. The client clarifies through a secure portal, AI helps interpret the answers without inventing commitments, and every approved change becomes an immutable scope version.</p>
+  <div class="meta">
+    <div><span>Team</span>SpeedVigilant · Team leader: Rishikesh Das</div>
+    <div><span>Round 3 deadline</span>29 December 2026, 11:59 PM IST</div>
+    <div><span>Live application</span><a href="https://scope-signal-gray.vercel.app">scope-signal-gray.vercel.app</a></div>
+    <div><span>Backend health</span><a href="https://scopesignal-backend.onrender.com/api/health">scopesignal-backend.onrender.com/api/health</a></div>
+    <div><span>Public repository</span><a href="https://github.com/rishikeshdas887/ScopeSignal">github.com/rishikeshdas887/ScopeSignal</a></div>
+    <div><span>Verified deployment</span>Commit 5115cee · Render live · Vercel READY</div>
+  </div>
+</div>
+
+<div class="statrow">
+  <div class="stat"><b>3 / 3</b><span>Official Round 3 commitments implemented, tested and verified in production</span></div>
+  <div class="stat"><b>199</b><span>Backend tests passed · 33 classes · 0 failures, errors or skipped</span></div>
+  <div class="stat"><b>81</b><span>Frontend tests passed · 12 files · production build passes</span></div>
+  <div class="stat"><b>0</b><span>Console or page errors in local and production Playwright E2E runs</span></div>
+</div>
+
+<div class="grid2">
+  <div class="card sand small">
+    <h3>What is new in Round 3</h3>
+    <p><strong>1. Secure client clarification portal.</strong> One-time hashed invitations, expiry and revoke, no client account, approved questions only, single submission, and automatic refresh of the freelancer's response view.</p>
+    <p><strong>2. Advanced AI response reconciliation.</strong> An optional Gemini advisor after deterministic rules, with strict schema/evidence/question-id validation, rule fallback, unapproved follow-up drafts and explicit freelancer review.</p>
+    <p><strong>3. Versioned scope tracking.</strong> Immutable numbered snapshots persisted with the session optimistic lock, explained diffs, origin/source/affected-deliverable attribution, version history and compare UI/API.</p>
+  </div>
+  <div class="card teal small">
+    <h3>Product principle kept throughout</h3>
+    <p>AI helps clarify scope; it never invents client commitments. Every important requirement and scope change stays traceable to evidence and human approval. The deterministic rule engine remains the safe base when Gemini is unavailable, slow or returns invalid output.</p>
+    <p style="margin-bottom:0"><strong>Zero cost:</strong> existing Vercel frontend, existing Render backend and Render free PostgreSQL 16.16. No billing, no paid service and no new secret was introduced in Round 3.</p>
+  </div>
+</div>
+
+<div class="pagefoot"><span>ScopeSignal · Round 3 Submission · Team SpeedVigilant</span><span>27 December 2026 IST</span></div>
+
+<!-- OVERVIEW -->
+<div class="section">
+  <span class="kicker">Product overview</span>
+  <h2>From vague request to one shared scope</h2>
+  <p class="lead">Freelancers receive vague client requests. ScopeSignal converts them into structured, evidence-backed requirements; shows ambiguity and missing decisions; collects answers through a no-account portal; reconciles those answers with guarded AI; and produces an editable project scope brief with full version history.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>The problem</h3>
+      <p class="small">A request such as “a modern website, launched soon” hides missing pages, an undefined design, unclear content duties and no acceptance criteria. If the freelancer guesses, scope creep begins before work starts.</p>
+      <h3>What the product does</h3>
+      <ul class="small">
+        <li>Extracts CONFIRMED, UNCLEAR and MISSING requirements with exact source quotations.</li>
+        <li>Checks every quotation against the original request in the backend.</li>
+        <li>Turns gaps into editable, priority-ranked clarification questions.</li>
+        <li>Shares approved questions through a secure one-response client link.</li>
+        <li>Reconciles answers with deterministic rules plus an optional validated AI advisor.</li>
+        <li>Requires freelancer review before any answer changes scope.</li>
+        <li>Records every approved change as an immutable, explained scope version.</li>
+        <li>Builds an editable brief with checklist, open decisions and Markdown export.</li>
+      </ul>
+    </div>
+    <div class="card sand">
+      <h3>Complete original workflow still works</h3>
+      <p class="small">Round 2 functionality was preserved and re-verified: paste request → AI analysis → evidence validation → requirement edit/accept/reject → question edit/approve/reorder → client invitation → response reconciliation → answer review → brief edit/copy/download → ledger/insights → public reviews and satisfaction.</p>
+      <h3>Round 3 delivery summary</h3>
+      <table>
+        <tr><th>Commitment</th><th>Status</th><th>Production evidence</th></tr>
+        <tr><td>1 · Secure client portal</td><td><span class="tag ok">Verified</span></td><td>12 portal questions answered in a fresh client context; duplicate rejected; portal link on production origin</td></tr>
+        <tr><td>2 · AI reconciliation</td><td><span class="tag ok">Verified</span></td><td>Engine label <span class="small">ai-reconciler-v1+rule-reconciler-v2</span>; 5 reviewed answers applied; fallback covered by tests</td></tr>
+        <tr><td>3 · Versioned scope</td><td><span class="tag ok">Verified</span></td><td>6 persisted versions; compare shows <span class="small">Client answer</span> and <span class="small">Source: q-13</span></td></tr>
+      </table>
+      <p class="tiny" style="margin-bottom:0">Verification date: 26–27 December 2026. See the Testing, Security and Known limitations sections for exact scope and residuals. No feature is claimed complete without a full user journey passing tests.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:4mm">System architecture (as implemented)</h3>
+  <div class="flow">
+    <div class="node"><b>Freelancer browser</b>React 19 + TypeScript + Vite 8. Session token kept in tab sessionStorage. Tabs for requirements, clarifications, responses, brief, portal and versions.</div>
+    <div class="node"><b>Client browser</b>Opens <span class="small">/client/:token</span> in a private context. No account or shared storage. Answers approved questions once.</div>
+    <div class="node accent"><b>Spring Boot API</b>Java 21 · Spring Boot 4.1.1 · REST · Jackson 3 · validation · rate limits · security headers · session-token interceptor.</div>
+    <div class="node accent"><b>Domain services</b>EvidenceValidator, QuestionBuilder, ResponseReconciler, ResponseReconciliationAdvisor, AiReconciliationParser, ScopeVersionService, InsightsService, BriefService.</div>
+    <div class="node"><b>Data + AI</b>PostgreSQL 16.16 (production Render, JDBC optimistic lock) and Google Gemini <span class="small">gemini-3.5-flash-lite</span> with structured JSON schema. Mock provider for offline tests.</div>
+  </div>
+  <div class="callout teal small"><strong>Request flow:</strong> Browser → <span class="small">POST /api/analyses</span> → AI provider → strict schema + quote validation → stored session → freelancer review → invitation → client portal submission → deterministic reconciliation + optional AI advisor → human review/apply → new immutable scope version → brief/export. Every freelancer route under <span class="small">/api/analyses/**</span> needs the session token; the public portal uses only its scoped, hashed invitation token.</div>
+
+  <div class="health">GET https://scopesignal-backend.onrender.com/api/health
+{"status":"UP","aiMode":"gemini","service":"scopesignal-backend","persistence":"postgres"}</div>
+</div>
+
+<!-- COMMITMENT 1 -->
+<div class="section">
+  <span class="kicker">Official commitment 1</span>
+  <h2>Secure client clarification portal</h2>
+  <p class="lead">A complete freelancer-to-client clarification journey with no client registration. The client sees only the approved questions and can send exactly one response; the freelancer reviews every answer before it changes scope.</p>
+
+  <div class="twocol">
+    <div class="card">
+      <h3>Freelancer journey</h3>
+      <ol class="small" style="padding-left:4.4mm;margin:0 0 2mm">
+        <li>Analyse the original request and review extracted requirements.</li>
+        <li>Review, edit and approve clarification questions.</li>
+        <li>Generate a unique invitation link and choose expiry (1–30 days).</li>
+        <li>Share the link; its raw token is shown once.</li>
+        <li>Return to Client responses; the tab refreshes server state automatically.</li>
+        <li>Review each answer: state, interpretation, evidence and optional AI note.</li>
+        <li>Apply approved answers; unsettled answers create unapproved follow-up drafts.</li>
+        <li>History is preserved in the ledger and scope versions.</li>
+      </ol>
+    </div>
+    <div class="card sand">
+      <h3>Client journey</h3>
+      <ol class="small" style="padding-left:4.4mm;margin:0 0 2mm">
+        <li>Open the link without creating an account.</li>
+        <li>Read project context, privacy notice, expiry date and approved questions.</li>
+        <li>Answer using suitable controls: single choice, multiple choice, yes/no, date, number, free text, Other, Not decided yet.</li>
+        <li>Drafts stay in the browser tab until sent (clear hint shown).</li>
+        <li>Send once and receive clear confirmation.</li>
+        <li>A second submission is blocked (API 409).</li>
+        <li>Invalid, expired and revoked links show dedicated, non-technical states.</li>
+      </ol>
+    </div>
+  </div>
+
+  <h3 style="margin-top:2mm">Security controls for the portal</h3>
+  <table>
+    <tr><th>Control</th><th>Implementation and verification</th></tr>
+    <tr><td>Invitation tokens</td><td>256-bit random URL-safe token from <span class="small">SecureRandom</span>; only SHA-256 hash stored in PostgreSQL. Raw token returned once and masked in documentation screenshots.</td></tr>
+    <tr><td>Expiry &amp; revocation</td><td>Expiry set at creation; expired/revoked links return 410 with clear UI state. Tests cover expired, revoked, invalid and completed invitations.</td></tr>
+    <tr><td>Scoping / IDOR</td><td>Invitation belongs to one analysis; it cannot call freelancer endpoints. Unknown token → 404. Freelancer invitation APIs verify session ownership.</td></tr>
+    <tr><td>Single submission &amp; replay</td><td>Portal completion and response creation are one transaction; a repeated POST returns 409 <span class="small">INVITATION_COMPLETED</span> (verified in local API E2E and automated tests).</td></tr>
+    <tr><td>Backend validation</td><td>Only approved question ids accepted; answers validated by type/length; answers must come from the client response text; unknown/duplicate ids rejected.</td></tr>
+    <tr><td>Privacy</td><td>No name, email or phone fields. Portal view exposes only approved questions, privacy notice and (after publishing) the brief; never original request, evidence, internal reasons or session data.</td></tr>
+    <tr><td>Public endpoint abuse</td><td>Portal writes rate-limited (30 per IP per 60 s) in addition to general API limits; 64 KB body limit; security headers and no-store on API responses.</td></tr>
+  </table>
+
+  <div class="imgrow">
+    <figure><img class="shot" src="screenshots/04-client-portal-share.png" alt="Client portal invitation generator with token masked"><figcaption>Freelancer portal tab: expiry selector, one-time invitation link (token masked), preview and invitation status. Invitation token masked for this document.</figcaption></figure>
+    <figure><img class="shot" src="screenshots/05-client-portal-questions.png" alt="Client portal questions with answer controls"><figcaption>Client portal in a clean browser context, no account: approved questions with progress, controls and draft/one-response hint.</figcaption></figure>
+  </div>
+  <div class="grid3">
+    <figure><img class="shot" src="screenshots/05b-client-portal-mobile.png" alt="Client portal mobile view at 390 pixels"><figcaption>Mobile viewport 390×844: readable question cards, large tap targets, no horizontal overflow observed.</figcaption></figure>
+    <figure><img class="shot" src="screenshots/06-client-portal-thanks.png" alt="Client portal thank-you confirmation"><figcaption>Clear confirmation after one submission. The form is replaced and duplicate submission is blocked.</figcaption></figure>
+    <div class="card sand small">
+      <h3>Completion status</h3>
+      <ul class="checks">
+        <li>Both journeys implemented and tested</li>
+        <li>Approved questions only</li>
+        <li>Expiry, revoke, invalid and duplicate cases tested</li>
+        <li>Local + production browser checks passed</li>
+        <li>No client account required</li>
+        <li>No secret or token exposed in UI/API responses to the client</li>
+      </ul>
+      <p class="tiny" style="margin-top:2mm">Production E2E: portal link origin was <span class="small">https://scope-signal-gray.vercel.app</span>; 12 approved questions were answered and submitted in a fresh private context.</p>
+    </div>
+  </div>
+</div>
+
+<!-- COMMITMENT 2 -->
+<div class="section">
+  <span class="kicker">Official commitment 2</span>
+  <h2>Advanced AI response reconciliation</h2>
+  <p class="lead">Deterministic rules map answers first. When Gemini is configured, a validated AI advisor then interprets natural-language answers, explains gaps, flags conflicts with accepted scope and suggests focused follow-ups. AI output is always advice, never an approval.</p>
+
+  <div class="flow">
+    <div class="node"><b>1 · Rule mapping</b>Rules map numbered or explicit answers to approved question ids, preserve exact source text and compute a first state.</div>
+    <div class="node"><b>2 · AI review</b>Gemini receives approved questions, client response, mapped answers and accepted confirmed requirements in a wrapped data block.</div>
+    <div class="node accent"><b>3 · Strict validation</b>Schema, approved ids, exact quotes, conflicts subset, no unknown/duplicate fields. Any failure rejects the AI result.</div>
+    <div class="node"><b>4 · Suggestive merge</b>Rules are not overwritten on conflicts; AI notes, candidate decisions and follow-ups stay suggestions.</div>
+    <div class="node accent"><b>5 · Human gate</b>Freelancer edits/confirms state and ticks “Use this answer in the scope brief”. Only then is a requirement added and a version recorded.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>What the AI layer handles</h3>
+      <ul class="small">
+        <li>Fully answered, partially answered, ambiguous, conflicting and unanswered cases.</li>
+        <li>An answer that addresses more than one approved question (separate entries with exact quotes).</li>
+        <li>Answers that do not match the question; missing values/details.</li>
+        <li>Changed decisions and contradictions with previously accepted scope (accepted requirement ids only).</li>
+        <li>Short interpretation, candidate scope wording, missing details and one focused follow-up question.</li>
+        <li>Evidence for every interpretation: exact quote must exist in the original response.</li>
+      </ul>
+    </div>
+    <div class="card sand">
+      <h3>Engineering safeguards</h3>
+      <ul class="small">
+        <li>Strict JSON schema sent to Gemini; parsed by <span class="small">AiReconciliationParser</span> with unknown-field rejection.</li>
+        <li>Fabricated or duplicate question ids reject the AI result.</li>
+        <li>Quote must be an exact substring; stored as the exact source text; UNANSWERED cannot carry evidence.</li>
+        <li>Only accepted confirmed requirement ids may appear in <span class="small">conflictsWith</span>.</li>
+        <li>Any provider error, timeout, malformed JSON or validation failure falls back to deterministic results and logs only the error class.</li>
+        <li>Engine label tells the truth: <span class="small">AI-assisted + deterministic rules</span> vs <span class="small">Deterministic rules</span>.</li>
+        <li>AI follow-ups use origin <span class="small">AI_FOLLOW_UP</span>, default unapproved and never appear in the portal until approved.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:2mm">Testing and live evidence</h3>
+  <table>
+    <tr><th>Check</th><th>Actual result</th></tr>
+    <tr><td>Parser unit tests (<span class="small">AiReconciliationParserTest</span>)</td><td>8 tests: valid parse, strict fields, unknown/duplicate question ids, non-exact evidence, conflicts subset, unanswered-with-evidence rejected, malformed JSON, size caps.</td></tr>
+    <tr><td>Advisor/service tests (<span class="small">ResponseReconciliationTest</span>)</td><td>6 tests: AI-assisted merge, fallback on provider error, fallback on invalid output, explicit mapping validation, review/apply gate, follow-up draft unapproved, version creation.</td></tr>
+    <tr><td>Gemini provider test</td><td>Reconciliation call uses its own schema, sends key only in header, escapes closing input tag; existing retry/timeout/error tests remain passing.</td></tr>
+    <tr><td>Local E2E with real Gemini</td><td>Engine label <span class="small">ai-reconciler-v1+rule-reconciler-v2</span>; AI notes with evidence; 5 fully answered answers reviewed and applied; 0 console/page errors.</td></tr>
+    <tr><td>Production E2E</td><td>Same engine label shown on the Render backend; 5 reviewed answers applied; 0 console/page errors; deterministic rules available if AI fails.</td></tr>
+  </table>
+
+  <div class="imgrow">
+    <figure><img class="shot" src="screenshots/07-ai-reconciliation.png" alt="AI-assisted response round with engine chip and AI review note"><figcaption>AI-assisted round: engine chip, answer-state badge, AI review note with proposed decision and evidence, and freelancer controls.</figcaption></figure>
+    <figure><img class="shot" src="screenshots/08-answers-applied.png" alt="Reviewed answer applied to the scope brief"><figcaption>After explicit review, the answer shows “In scope brief (req-…)” and its review notice. AI did not apply it automatically.</figcaption></figure>
+  </div>
+
+  <div class="callout"><strong>Honest limitation:</strong> AI interpretation quality depends on the free Gemini model and quota. The product does not pretend an LLM is perfectly accurate. Deterministic rules remain the safe fallback, conflicts suggested by AI require freelancer review, and no large-scale accuracy benchmark has been run.</div>
+</div>
+
+<!-- COMMITMENT 3 -->
+<div class="section">
+  <span class="kicker">Official commitment 3</span>
+  <h2>Versioned scope tracking</h2>
+  <p class="lead">Every initial analysis and every approved scope change stores an immutable, numbered snapshot inside the session row. Versions are created only for meaningful diffs, commit atomically with the session optimistic lock, and explain who or what caused each change.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>What a version tracks</h3>
+      <ul class="small">
+        <li>Newly added and removed requirements.</li>
+        <li>Modified requirements and changed classifications.</li>
+        <li>Updated acceptance criteria, deadlines and deliverables.</li>
+        <li>Resolved and unresolved decisions.</li>
+        <li>Changes from client answers, freelancer requirement edits and manual brief edits.</li>
+        <li>Per-change type, before/after text, explanation, origin, source id and affected deliverable.</li>
+      </ul>
+    </div>
+    <div class="card sand">
+      <h3>Reliability and concurrency</h3>
+      <ul class="small">
+        <li>Version 1 is created with the initial analysis (“Original scope”).</li>
+        <li>Version numbers increase by one on each meaningful change; identical saves add no version (tested).</li>
+        <li>Stored in <span class="small">sessions.data</span> with the state it describes; existing session optimistic lock (<span class="small">sessions.version</span>) rejects stale concurrent writers (tested against real PostgreSQL).</li>
+        <li>Historical snapshots are never edited or rewritten.</li>
+        <li>Brief edits record a version even when requirements do not change.</li>
+        <li>No new SQL migration was needed; legacy sessions fall back to event reconstruction until the next version is recorded.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:2mm">API and attribution</h3>
+  <table>
+    <tr><th>Endpoint (session token required)</th><th>Purpose</th></tr>
+    <tr><td><span class="small">GET /api/analyses/{id}/versions</span></td><td>Stored versions in order with items, changes, origin, reason, source id and unresolved decisions.</td></tr>
+    <tr><td><span class="small">GET /api/analyses/{id}/versions/compare?from=v1&amp;to=v6</span></td><td>Diff from any earlier version to another; defaults to first vs latest; unknown id returns 404. Added/removed/modified counts and per-change explanation.</td></tr>
+  </table>
+  <p class="small">When two non-adjacent versions are compared, each change is attributed to the stored transition that produced it, so comparison still names the client answer (for example <span class="small">Client answer</span>, <span class="small">Source: q-13</span>) and affected deliverable rather than a generic “comparison” label. The existing <span class="small">SessionAccessInterceptor</span> protects these routes; no-token access returned 403 locally and in production.</p>
+
+  <div class="imgrow">
+    <figure><img class="shot" src="screenshots/09-scope-versions.png" alt="Scope version history with current version marker"><figcaption>Clarity &amp; ledger: every version shows number, timestamp, origin, requirement count, open decisions and reason. The latest is marked “Current version”.</figcaption></figure>
+    <figure><img class="shot" src="screenshots/10b-scope-compare-detail.png" alt="Scope version comparison with added items, origin and source"><figcaption>Compare any two versions (cropped view): summary counts, added items, explanation, origin chip, source id and affected deliverable.</figcaption></figure>
+  </div>
+
+  <div class="grid2">
+    <figure><img class="shot" src="screenshots/11-scope-brief.png" alt="Scope brief generated from accepted data"><figcaption>Scope brief remains editable and is built from accepted data only; unresolved items stay visible instead of being guessed.</figcaption></figure>
+    <div class="card teal small">
+      <h3>Versioning verification</h3>
+      <ul class="checks">
+        <li>Snapshot persistence and JSON round-trip tested.</li>
+        <li>Requirement edit creates an explained version; repeated save adds none.</li>
+        <li>Client-answer apply creates a <span class="small">CLIENT_ANSWER</span> version with question source.</li>
+        <li>Brief edit records <span class="small">BRIEF_EDITED</span> section changes.</li>
+        <li>Compare returns counts and attributed changes; unknown version → 404.</li>
+        <li>Concurrent writer loses cleanly and cannot rewrite history.</li>
+        <li>Production E2E produced 6 versions and compare showed client-answer origin/source.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ENGINEERING -->
+<div class="section">
+  <span class="kicker">Engineering and AI quality</span>
+  <h2>Architecture, data and controlled AI</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Verified technology stack</h3>
+      <table>
+        <tr><th>Part</th><th>Technology (verified in repository)</th></tr>
+        <tr><td>Frontend</td><td>React 19, TypeScript, Vite 8, hand-written CSS, Vitest + Testing Library</td></tr>
+        <tr><td>Backend</td><td>Java 21, Spring Boot 4.1.1, Spring Web MVC, Jackson 3.1.10, Maven</td></tr>
+        <tr><td>AI</td><td>Google Gemini REST <span class="small">generateContent</span>, structured JSON schema, default model <span class="small">gemini-3.5-flash-lite</span>; heuristic mock provider for offline mode/tests</td></tr>
+        <tr><td>Database</td><td>PostgreSQL 16.16 in production (Render free, internal connection); PostgreSQL on local port 5434 for tests; in-memory fallback only in development</td></tr>
+        <tr><td>Deployment</td><td>Vercel frontend, Render backend + PostgreSQL, GitHub Actions keep-alive workflow</td></tr>
+      </table>
+    </div>
+    <div class="card sand">
+      <h3>Backend structure</h3>
+      <ul class="small">
+        <li><strong>Controllers:</strong> analyses, requirements, questions, brief/export, responses, invitations, client portal, insights, versions, health.</li>
+        <li><strong>Services:</strong> AnalysisService, QuestionService, RequirementService, BriefService, ResponseService, InvitationService, ClientPortalService, InsightsService, ScopeVersionService, ResponseReconciliationAdvisor.</li>
+        <li><strong>AI/validation:</strong> AiOutputParser, EvidenceValidator, AmbiguityDetector, MissingDecisionAnalyzer, QuestionBuilder, ResponseReconciler, AiReconciliationParser.</li>
+        <li><strong>Persistence:</strong> SessionStore abstraction; in-memory for tests/dev; JDBC PostgreSQL snapshot with optimistic lock and row TTL.</li>
+        <li><strong>Web safety:</strong> SessionAccessInterceptor, RateLimitInterceptor, RequestSizeFilter, SecurityHeadersFilter, CORS allow-list, error handler.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:3mm">
+    <div class="card">
+      <h3>Database and API</h3>
+      <ul class="small">
+        <li>Migrations: <span class="small">V1__init.sql</span> (sessions, invitations, feedback, indexes/constraints) and <span class="small">V2__session_version.sql</span> (optimistic-lock version). No migration changed existing applied SQL.</li>
+        <li>Scope versions and changes live in <span class="small">sessions.data</span> snapshot JSON; atomic with session write and optimistic lock.</li>
+        <li>Invitations store token hash only, expiry, status, response/feedback timestamps; one feedback row per invitation via unique constraint.</li>
+        <li>API errors share one shape with field messages. New version endpoints use existing auth and error codes.</li>
+        <li>Rate limits: 5 analyses per IP/60 s, 120 other API requests per IP/60 s, 40 session writes per session/60 s, 30 portal writes per IP/60 s. Limits are per backend process.</li>
+      </ul>
+    </div>
+    <div class="card sand">
+      <h3>AI pipeline and failure handling</h3>
+      <ul class="small">
+        <li><strong>Extraction:</strong> system prompt + schema; request wrapped as untrusted data; quote-existence validation; vague-word downgrade; extra-number check; unsupported items marked “Needs review”.</li>
+        <li><strong>Reconciliation:</strong> rule mapping first; optional Gemini JSON schema review; strict parser; exact quote and id checks; fallback to rules on any failure.</li>
+        <li><strong>Retries/timeouts:</strong> bounded attempts (up to 3) with short backoff on retryable upstream status; connect/read timeouts configured by environment variables.</li>
+        <li><strong>Observability:</strong> failures log status/type/class only; request text, client answers, API keys and tokens are never logged.</li>
+        <li><strong>No unnecessary AI calls:</strong> question priority and rule validation are deterministic; only extraction and response review use Gemini. Mock mode makes no external calls.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:3mm">What changed in the codebase for Round 3</h3>
+  <table>
+    <tr><th>Area</th><th>Files / components</th></tr>
+    <tr><td>Version model &amp; persistence</td><td><span class="small">ScopeVersion, ScopeVersionItem, ScopeChange, SessionState, SessionSnapshot, ScopeVersionService, InsightsService, ScopeVersionController, ScopeVersionComparison</span>; wiring in AnalysisService, RequirementService, BriefService, ResponseService.</td></tr>
+    <tr><td>AI reconciliation</td><td><span class="small">AiReconciliation, AiReconciliationParser, ResponseReconciliationAdvisor, AiProvider default methods, GeminiAiProvider generateReconciliation, ai/reconciliation-prompt.txt, ai/reconciliation-schema.json</span>; ResponseService merge/follow-up/review.</td></tr>
+    <tr><td>Frontend</td><td><span class="small">api/types.ts, api/client.ts, SessionInsightsTab (history + API compare), ResponsesTab (engine chip, AI label, follow-up hint), AnalysisPage (tab refresh), ClientPortalPage (draft copy), base.css; new tests.</span></td></tr>
+    <tr><td>Portal/product flow</td><td>Portal submit creates the reconciled response round automatically; returning freelancer tab refreshes responses without a reload.</td></tr>
+  </table>
+</div>
+
+<!-- SECURITY -->
+<div class="section">
+  <span class="kicker">Security engineering review</span>
+  <h2>Controls reviewed, scanned and verified</h2>
+  <p class="lead">Round 3 included a manual review of all changed backend/frontend code plus automated dependency scans and live checks. This section reports what was actually run; it does not claim complete security or guaranteed immunity from attacks.</p>
+
+  <table>
+    <tr><th>Area</th><th>Status / actual evidence</th></tr>
+    <tr><td>Authentication &amp; session access</td><td>UUIDv4 session id + 256-bit token; token stored as SHA-256 hash only; <span class="small">X-Session-Token</span> required on all <span class="small">/api/analyses/**</span>, including new version endpoints. No-token version request → 403 locally and in production.</td></tr>
+    <tr><td>Authorization / IDOR</td><td>Invitation lookup is scoped to its analysis; client token cannot access freelancer routes; unknown invitation → 404; cross-use tests pass.</td></tr>
+    <tr><td>Invitation token security</td><td>256-bit random; hash-only storage; one-time display; expiry/revoke; raw token masked in screenshots; no token in logs.</td></tr>
+    <tr><td>Input validation</td><td>Request 100–20,000 chars; 64 KB body limit (declared and chunked); validated answers/questions/brief/ratings; new AI parser rejects unknown fields and invalid ids.</td></tr>
+    <tr><td>XSS / output encoding</td><td>JSON APIs; React escapes text; no <span class="small">dangerouslySetInnerHTML</span>; CSP on frontend and backend; nosniff; frame deny.</td></tr>
+    <tr><td>SQL injection</td><td>All queries parameterised via JdbcTemplate; UUID input validated; path matrix parameters stripped.</td></tr>
+    <tr><td>CSRF</td><td>No cookie auth; custom header token; no state-changing GET endpoints.</td></tr>
+    <tr><td>CORS</td><td>Explicit origin allow-list; wildcard ignored. Production: hostile origin preflight → 403; allowed production origin → 200.</td></tr>
+    <tr><td>Security headers</td><td>Live frontend: CSP, HSTS, nosniff, frame deny, referrer policy, permissions policy. Live API: CSP <span class="small">default-src 'none'</span>, HSTS, no-store, no-referrer, nosniff, frame deny, permissions policy.</td></tr>
+    <tr><td>Rate limiting</td><td>Per IP and per session buckets; portal writes 30/60 s; matrix parameters cannot move buckets; 429 with Retry-After. Per-process only (residual).</td></tr>
+    <tr><td>Prompt injection (AI)</td><td>Untrusted blocks <span class="small">&lt;client_request&gt;</span> and <span class="small">&lt;reconciliation_input&gt;</span>; closing tags escaped; test covers malicious closing tag; output strictly parsed/validated.</td></tr>
+    <tr><td>Secrets management</td><td>Gemini key, DB credentials and platform tokens stay in gitignored env files; key sent only in header; not logged or returned; staged diff scanned before commit; no secret in screenshots/docs.</td></tr>
+    <tr><td>Error handling / logs</td><td>No stack traces or user text in responses/logs; AI fallback logs class name only; generic 500 code.</td></tr>
+    <tr><td>Concurrency</td><td>Existing optimistic lock on <span class="small">sessions.version</span> plus synchronized service writes; concurrent version test against PostgreSQL verifies no history rewrite.</td></tr>
+    <tr><td>Dependency scans (run this pass)</td><td>OSV querybatch on 55 resolved backend runtime Maven packages → <strong>0 advisories</strong>. <span class="small">npm audit --json</span> in frontend → <strong>0 vulnerabilities, all severities</strong>. Base container image OS-package scan incomplete (residual).</td></tr>
+    <tr><td>Data privacy</td><td>No identity fields for clients; public reviews need explicit consent and anonymisation; statistics hidden below threshold; scope versions remain freelancer-only.</td></tr>
+  </table>
+
+  <div class="grid2">
+    <div class="card sand small">
+      <h3>Live production checks after Round 3 deploy</h3>
+      <ul class="checks">
+        <li>Health: <span class="small">UP, aiMode gemini, persistence postgres</span></li>
+        <li>No-token <span class="small">/versions</span> → 403</li>
+        <li>Hostile CORS preflight → 403; allowed → 200</li>
+        <li>Frontend and API security headers present</li>
+        <li>Portal link origin is production frontend</li>
+        <li>Invitation token masked; no fake reviews seeded</li>
+        <li>Production E2E: 0 console/page errors</li>
+      </ul>
+    </div>
+    <div class="card small">
+      <h3>Residual risks and unverified items</h3>
+      <ul>
+        <li>Free Render cold start (30–60 s) and free PostgreSQL expiry on 22 January 2027 with no managed backup.</li>
+        <li>Sessions expire after 2 h idle; drafts are tab-local.</li>
+        <li>Rate limits and synchronization are per backend instance.</li>
+        <li>No central monitoring/alerting or WAF; relies on platform edge.</li>
+        <li>Base container image OS-package scan incomplete; tags not digest-pinned.</li>
+        <li>No load/soak test, multi-instance rate-limit test, real mobile device lab or full cross-browser matrix.</li>
+        <li>Anonymisation is regex-based; public comments rely on consent.</li>
+        <li>Google Drive PDF upload and Google Form submission need the user's Google account and were not performed by the agent.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- TESTING -->
+<div class="section">
+  <span class="kicker">Testing and verification</span>
+  <h2>Proof that the product works</h2>
+  <p class="lead">Automated tests use the mock provider and a local mock Gemini HTTP server; they never call the real API or production database. JDBC integration tests ran against local PostgreSQL on port 5434. Live E2E runs used real Gemini and real PostgreSQL against both the local build and production.</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Automated test totals (actual execution)</h3>
+      <table>
+        <tr><th>Suite</th><th>Result</th></tr>
+        <tr><td>Backend <span class="small">mvn test</span></td><td><strong>199 tests · 33 classes · 0 failures · 0 errors · 0 skipped</strong></td></tr>
+        <tr><td>Frontend <span class="small">npx vitest run</span></td><td><strong>81 tests · 12 files · 0 failures</strong></td></tr>
+        <tr><td>Frontend build <span class="small">npm run build</span></td><td>Passes (Vite 8 production bundle)</td></tr>
+        <tr><td>Round 2 baseline</td><td>179 backend tests / 30 classes; 78 frontend tests / 11 files</td></tr>
+        <tr><td>Round 3 additions</td><td>+20 backend tests, +3 frontend tests across parser, reconciliation, versioning, provider, insights and responses UI</td></tr>
+      </table>
+      <h3>New backend test coverage</h3>
+      <ul class="small">
+        <li><span class="small">AiReconciliationParserTest</span> (8): strict schema, fabricated ids, exact quotes, conflict subset, unanswered evidence, malformed output, caps.</li>
+        <li><span class="small">ResponseReconciliationTest</span> (6): AI success, provider fallback, malformed fallback, explicit mapping, review/apply, follow-up and version.</li>
+        <li><span class="small">ScopeVersionTest</span> (5): initial version and snapshot, edit/no-duplicate, client answer apply + compare attribution + 404, brief edit, optimistic-lock concurrency.</li>
+        <li><span class="small">GeminiAiProviderTest</span> (+1): reconciliation schema, wrapper escaping, key header only.</li>
+        <li>Existing suites remain green, covering evidence validation, AI extraction parsing, Gemini retries/timeouts, invitations (expired/revoked/invalid/duplicate), portal separation, rate limits, session access, security headers, body limit, JDBC rollback/lock and brief/response flows.</li>
+      </ul>
+      <h3>New frontend test coverage</h3>
+      <ul class="small">
+        <li><span class="small">SessionInsightsTab.test.tsx</span> (2): version history/compare rendering and API URL; error with retry.</li>
+        <li><span class="small">ResponsesTab.test.tsx</span> (+1): AI engine chip, AI suggestion label, follow-up notice for unsettled review.</li>
+      </ul>
+    </div>
+    <div class="card sand">
+      <h3>End-to-end flows run</h3>
+      <p class="small"><strong>Local Playwright (real Gemini + local PostgreSQL, fresh browser contexts):</strong> role gate → paste request → Gemini analysis → approve questions → generate invitation → client opens link in clean context → answers 11 approved questions → submit once → freelancer Client responses auto-loads AI-assisted round → reviews/applies 5 fully answered answers → 6 versions stored → compare loads → brief opens. <strong>0 console/page errors.</strong></p>
+      <p class="small"><strong>Production Playwright (fresh contexts, Vercel + Render + Render PostgreSQL):</strong> analysis (real Gemini) → approve → invitation link origin verified as production → client answers 12 questions without account → submit → AI-assisted round label (`ai-reconciler-v1+rule-reconciler-v2`) → 5 answers applied → 6 versions → compare shows `Client answer` and `Source: q-13` → brief. <strong>0 console/page errors.</strong></p>
+      <p class="small"><strong>API E2E (local, real Gemini):</strong> analysis, 10 approved questions, invitation, portal submit, duplicate submit → 409 `INVITATION_COMPLETED`, AI reconciliation, 5 answers applied, versions v1–v6, unauthenticated `/versions` → 403, compare, insights, brief, export.</p>
+      <h3>Edge cases covered</h3>
+      <ul class="small">
+        <li>Expired, revoked, invalid invitation links; duplicate/reused submission; one invitation cannot access another project.</li>
+        <li>AI provider unavailable, malformed output, invalid schema, fabricated mapping, non-exact evidence, timeout/retry path.</li>
+        <li>Conflicting/ambiguous/unanswered answers; missing details; partial answers; multiple-question answers handled by AI prompt and validated merge.</li>
+        <li>Same-value save creates no version; simultaneous writers cannot rewrite history; snapshot round-trip preserves versions.</li>
+        <li>Empty and malformed requests; request size limits; security headers; rate limits; unauthorized and unknown sessions.</li>
+      </ul>
+      <p class="tiny" style="margin-bottom:0"><strong>Not tested / not claimed:</strong> load/soak behaviour, multi-instance rate limiting, full cross-browser matrix, real mobile device lab, base image OS scan, production cold start from fully asleep measured after pre-warm change, large-scale AI accuracy benchmark. Google Drive/Form upload was not performed.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:2mm">Running the checks</h3>
+  <div class="health"># Backend (set DATABASE_URL to a disposable local PostgreSQL for JDBC tests)
+cd backend &amp;&amp; mvn test
+
+# Frontend
+cd frontend &amp;&amp; npx vitest run &amp;&amp; npm run build</div>
+</div>
+
+<!-- OPERATIONS / CLOSING -->
+<div class="section">
+  <span class="kicker">Operations, setup and final checklist</span>
+  <h2>Run it, deploy it, know the limits</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Local setup</h3>
+      <div class="health">cd backend
+cp .env.example .env   # set GEMINI_API_KEY if real AI is wanted
+mvn spring-boot:run    # APP_PORT default 8081
+
+cd frontend
+npm install
+npm run dev            # http://127.0.0.1:5173, /api proxied to 8081</div>
+      <p class="tiny" style="margin-top:1.5mm">Backend health: <span class="small">curl http://127.0.0.1:8081/api/health</span>. Keep the Gemini key and database credentials in backend environment variables only; never put them in frontend variables or commits.</p>
+    </div>
+    <div class="card sand">
+      <h3>Environment variables (names only, no secrets)</h3>
+      <table>
+        <tr><th>Where</th><th>Variables</th></tr>
+        <tr><td>Backend</td><td><span class="small">GEMINI_API_KEY, GEMINI_MODEL, AI_PROVIDER, APP_PORT, APP_CORS_ORIGINS, GEMINI_CONNECT_TIMEOUT_MS, GEMINI_READ_TIMEOUT_MS, DATABASE_URL, DATABASE_USERNAME, DATABASE_PASSWORD, DATABASE_POOL_SIZE, RATE_LIMIT_* variables, RATE_LIMIT_TRUST_FORWARDED_HEADERS</span></td></tr>
+        <tr><td>Frontend</td><td><span class="small">VITE_API_BASE_URL</span> (public backend URL; no secrets)</td></tr>
+        <tr><td>Deployment</td><td>Vercel production deployment; Render web service and free PostgreSQL with internal DB connection; GitHub Actions keep-alive pings health every 5 min.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:3mm">
+    <div class="card">
+      <h3>Deployment and data safety</h3>
+      <ul class="small">
+        <li>Round 3 commit <span class="small">5115cee</span> auto-deployed from <span class="small">main</span>: Render deploy reached <span class="small">live</span>, Vercel production reached <span class="small">READY</span>.</li>
+        <li>Production uses persistent PostgreSQL; health confirms <span class="small">persistence:postgres</span> and <span class="small">aiMode:gemini</span>.</li>
+        <li>No new migration in Round 3; existing V1/V2 migrations were not modified.</li>
+        <li>Local working-copy database backup was created and verified with <span class="small">pg_restore --list</span> before changes; recovery image and Docker/database recovery assets were never touched; no destructive DB cleanup was run.</li>
+        <li>Free Render PostgreSQL expires <strong>22 January 2027, 22:09 UTC</strong>; export/recreate before then if the project continues.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Honest completion checklist</h3>
+      <table>
+        <tr><th>Item</th><th>Status</th></tr>
+        <tr><td>Secure client clarification portal (full journey)</td><td><span class="tag ok">Completed &amp; verified</span></td></tr>
+        <tr><td>Advanced AI response reconciliation (guarded, fallback, review)</td><td><span class="tag ok">Completed &amp; verified</span></td></tr>
+        <tr><td>Versioned scope tracking (immutable, explained, compare)</td><td><span class="tag ok">Completed &amp; verified</span></td></tr>
+        <tr><td>Original Round 2 workflow and exports</td><td><span class="tag ok">Preserved &amp; retested</span></td></tr>
+        <tr><td>Zero-cost production deployment</td><td><span class="tag ok">Live, verified</span></td></tr>
+        <tr><td>Automated tests + Playwright E2E</td><td><span class="tag ok">Passed</span></td></tr>
+        <tr><td>Documentation + Round 3 PDF</td><td><span class="tag ok">This document + docs/</span></td></tr>
+        <tr><td>Base image scan / load test / cross-browser lab</td><td><span class="tag partial">Not done (residual)</span></td></tr>
+        <tr><td>Google Drive/Form upload</td><td><span class="tag partial">Needs user Google account</span></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+  <h3 style="margin-top:0">Team contributions and AI assistance disclosure</h3>
+  <div class="grid2">
+    <div class="card sand small">
+      <p><strong>Team SpeedVigilant</strong> — Rishikesh Das (team leader): product direction, problem definition, demo and submission ownership.</p>
+      <p><strong>Freebuff coding agent:</strong> Round 3 implementation, tests, security review, deployment checks, Playwright verification, documentation and report generation. Round 2 history is recorded in <span class="small">docs/PROGRESS.md</span>; earlier AI tools listed there (Antigravity, ChatGPT) were used in earlier phases, and Claude Code / Stitch / CodeRabbit were not used.</p>
+      <p style="margin-bottom:0"><strong>Runtime AI:</strong> Google Gemini API processes pasted request text and client responses for analysis/reconciliation only when configured; no other external AI service is called by the product.</p>
+    </div>
+    <div class="card small">
+      <h3>Public links and documents</h3>
+      <ul>
+        <li>Live app: <a href="https://scope-signal-gray.vercel.app">scope-signal-gray.vercel.app</a></li>
+        <li>Backend health: <a href="https://scopesignal-backend.onrender.com/api/health">scopesignal-backend.onrender.com/api/health</a></li>
+        <li>Repository: <a href="https://github.com/rishikeshdas887/ScopeSignal">github.com/rishikeshdas887/ScopeSignal</a></li>
+        <li>Docs: README, <span class="small">docs/01-architecture.md</span>, <span class="small">02-api-and-data-model.md</span>, <span class="small">03-ai-schema-and-evidence-rules.md</span>, <span class="small">04-ui-flow.md</span>, <span class="small">05-security-and-privacy.md</span>, <span class="small">06-database-and-deployment.md</span>, <span class="small">07-security-audit.md</span>, <span class="small">PROGRESS.md</span></li>
+        <li>Round 3 screenshots: <span class="small">docs/round3/screenshots/</span></li>
+        <li>Round 2 archive: <span class="small">docs/round2/</span></li>
+      </ul>
+      <p class="tiny" style="margin-bottom:0">All screenshots in this report are real captures from the Round 3 build. Secrets, session tokens and invitation tokens are not included; the invitation token in the portal screenshot is masked.</p>
+    </div>
+  </div>
+
+  <div class="callout teal small" style="margin-top:3mm"><strong>Final statement:</strong> ScopeSignal Round 3 delivers the three official commitments as working user journeys with real backend persistence, strict AI validation, explicit human control and traceable scope versions. The product is live on zero-cost infrastructure and independently exercised through automated tests, local and production Playwright runs, dependency scans and live security checks. Remaining limitations are stated truthfully above and are not hidden behind claims of guaranteed security or perfect AI accuracy.</div>
+
+  <div class="pagefoot"><span>ScopeSignal · Round 3 Submission · Team SpeedVigilant · Rishikesh Das</span><span>27 December 2026 IST</span></div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -175,3 +175,12 @@ Storage
 The existing session token security model is unchanged. Scope events are stored inside the
 session snapshot and exposed through the insights endpoint. Client answers still go through
 `ResponseReconciler` and still require freelancer review before they change the brief.
+
+
+## Round 3 components (26–27 December 2026)
+
+- `ScopeVersionService` builds immutable numbered `ScopeVersion` snapshots and `ScopeChange` diffs; `AnalysisService`, `RequirementService`, `BriefService` and `ResponseService` call it on meaningful state changes. Versions live inside `SessionState` and `SessionSnapshot`, so they persist in the same row and transaction as the session optimistic lock.
+- `InsightsService.versions()` / `compare()` serve stored versions and explained comparisons; `ScopeVersionController` exposes them under the protected `/api/analyses/{id}/versions` path.
+- `ResponseReconciliationAdvisor` runs the optional AI layer after deterministic `ResponseReconciler`: builds the data payload, calls `AiProvider.generateReconciliation`, validates with `AiReconciliationParser`, merges suggestions only, and falls back to rules on any failure.
+- `AiReconciliationParser` enforces strict schema, approved question ids, exact source quotes and accepted conflict ids. `GeminiAiProvider` supports a second prompt/schema pair with wrapper-tag escaping; `MockAiProvider` remains rules-only.
+- Frontend: `SessionInsightsTab` shows version history and API-backed comparison; `ResponsesTab` shows engine chips, AI notes and AI suggestion labels; `AnalysisPage` refreshes server state when entering Client responses / Client portal / Clarity tabs so portal submissions appear without a manual reload.

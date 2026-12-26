@@ -163,3 +163,16 @@ styles/      tokens.css, base.css
   free backend wakes, the page says loading can take 30–60 seconds and retries GET requests
   by itself. After a client sends feedback, the portal shows a **Read client reviews →**
   button. No placeholder reviews are shown.
+
+
+## Round 3 final user journey (26–27 December 2026)
+
+1. Freelancer chooses the Freelancer role, pastes the request and opens the analysis.
+2. Requirements show evidence; Clarifications lets the freelancer edit/approve questions.
+3. Client portal tab: choose link expiry and generate a one-time link (shown once, copied to the client).
+4. Client opens `/client/:token` in a private browser without an account, answers with the control for each question type (single choice, multiple choice, yes/no, date, number, free text, Other / Not decided), sees a draft hint, and sends once. A clear thank-you state replaces the form; a second submission is blocked and the API returns 409.
+5. Returning to the freelancer's existing tab, opening **Client responses** refreshes server state automatically. The submitted round appears with the engine chip (`AI-assisted + deterministic rules` or `Deterministic rules`), answer-state badges, AI notes/evidence when available, and review controls.
+6. Freelancer reviews each answer, edits interpretation/state if needed, and ticks "Use this answer in the scope brief" to apply it. Unsettled answers explain that a draft follow-up question is placed in Clarifications and requires approval.
+7. **Clarity & ledger** -> **Scope versions** shows every stored version with number, timestamp, origin, requirement count, open decision count and reason. Selecting Version A and Version B loads `/versions/compare` and lists Added / Removed / Modified chips, before/after text, the explanation, origin chip, source id and affected deliverable.
+8. **Scope brief** stays editable; save, copy and Markdown download continue to work from the same accepted data.
+9. Client portal link expired/revoked/invalid states show dedicated messages and hide the answer form.

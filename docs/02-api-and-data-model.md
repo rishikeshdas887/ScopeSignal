@@ -78,7 +78,7 @@ id          string   "resp-1", "resp-2" ...
 round       int      1-based response round
 receivedAt  string   ISO-8601
 rawText     string   exact text pasted by the freelancer
-engine      string   "rule-reconciler-v2"
+engine      string   "rule-reconciler-v2" or "ai-reconciler-v1+rule-reconciler-v2"
 answers     ResponseAnswer[] one per approved question (question order)
 ```
 
@@ -227,3 +227,47 @@ remaining decisions, timeline events and reconstructed scope versions.
 `reviews` (`comment`, `overallRating`, `createdAt`) lists anonymised comments from clients who
 gave consent to public display. Reviews appear at once, without waiting for the statistics
 threshold or moderation, and contain no ids.
+
+
+## Round 3 final additions (26–27 December 2026)
+
+### Persisted scope version
+Stored inside the session snapshot (`sessions.data`), so a version and the scope state it describes commit atomically with the session optimistic lock. No new SQL migration was needed.
+
+```
+ScopeVersion
+  id                  "v1", "v2", ... (stable id; number is the monotonic ordinal)
+  number              1-based integer, increments by 1 per meaningful version
+  label               short human label (reason, max 110 chars) or "Original scope"
+  timestamp           ISO-8601
+  origin              ORIGINAL_REQUEST | CLIENT_ANSWER | FREELANCER_EDIT | BRIEF_EDIT
+  reason              why this version exists (for example "Client answer added requirement req-7.")
+  sourceId            requirement or question id that caused the change (or "brief")
+  items               ScopeVersionItem[] (id, text, status, category, reviewState)
+  changes             ScopeChange[] (type, requirementId, before, after, explanation, origin, sourceId, affectedDeliverable)
+  unresolvedDecisions string[] snapshot of open decisions at this version
+```
+
+`ScopeChange.type` values: `ADDED`, `REMOVED`, `MODIFIED`, `CLASSIFICATION_CHANGED`, `ACCEPTANCE_CRITERIA_UPDATED`, `DEADLINE_UPDATED`, `DELIVERABLE_UPDATED`, `BRIEF_EDITED`, `RESOLVED_DECISION`, `UNRESOLVED_DECISION`.
+
+Version rules:
+- Version 1 is created with the initial analysis (`Original scope`).
+- A new version is appended only when requirements or unresolved decisions actually change; saving identical data again adds no version.
+- Brief edits create a version with `BRIEF_EDITED` changes for each edited section.
+- Reviewing/applying a client answer records a `CLIENT_ANSWER` version with the question id as `sourceId`; freelancer requirement edits record `FREELANCER_EDIT`.
+- Historical versions are immutable. Concurrent writers use the existing session optimistic lock (`sessions.version`); the losing writer gets the normal conflict response and cannot rewrite history.
+
+### Scope version endpoints (freelancer session token required)
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/analyses/{id}/versions` | Stored `ScopeVersion[]` in order; falls back to event reconstruction only for legacy sessions without stored versions |
+| GET | `/api/analyses/{id}/versions/compare?from=v1&to=v6` | `ScopeVersionComparison { from, to, changes, added, removed, modified }`; defaults to first vs latest when parameters are omitted; unknown version id -> 404 `NOT_FOUND` |
+
+For a comparison across non-adjacent versions, each reported change is attributed to the stored version change that produced it: explanation, origin, source id and affected deliverable come from that original transition. Missing/unprotected calls to `/api/analyses/**` remain 403/404 through `SessionAccessInterceptor`.
+
+### AI reconciliation fields
+- `ClientResponse.engine` is `ai-reconciler-v1+rule-reconciler-v2` when Gemini was called and its output was accepted, otherwise `rule-reconciler-v2`.
+- `ResponseAnswer.suggestedState` stays the state proposed by the merged reconciliation; `state` is the freelancer-reviewed state. AI notes start with `AI review:` and include the evidence excerpt; malformed/unverified AI output is discarded before merging.
+- A follow-up question proposed for an unsettled answer is stored as a `ClarificationQuestion` with `origin = "AI_FOLLOW_UP"`, `approved = false`, id `q-followup-<answerId>`. It is excluded from the portal until the freelancer approves it; approving a fully answered review removes its unapproved follow-up.
+- Portal submission (`POST /api/client/{token}/responses`) automatically creates the client response round using the same reconciliation path; duplicate submission returns 409 `INVITATION_COMPLETED`.

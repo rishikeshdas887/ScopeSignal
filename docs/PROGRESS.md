@@ -2,6 +2,55 @@
 
 Newest entry on top. Keep entries short and factual.
 
+## Round 3 official commitments, deployment and verification (2026-12-26/27)
+- Implemented the three official Round 3 commitments on the existing product:
+  1. **Secure client clarification portal**: existing one-time hashed invitation links,
+     expiry/revoke, approved questions only and single submission were kept; added
+     freelancer-tab refresh when opening Client responses so portal submissions appear
+     without a reload, clearer portal draft/single-response copy, and verified all
+     question controls (single/multiple choice, yes/no, date, number, free text, Other,
+     Not decided).
+  2. **Advanced AI response reconciliation**: added optional Gemini advisor
+     (`ai/reconciliation-prompt.txt`, `ai/reconciliation-schema.json`,
+     `AiReconciliationParser`, `ResponseReconciliationAdvisor`) after deterministic rules.
+     Strict validation of approved question ids, exact source quotes and accepted conflict
+     ids; fallback to rules on any failure; engine label
+     `ai-reconciler-v1+rule-reconciler-v2` vs `rule-reconciler-v2`; AI follow-up stored as
+     unapproved `AI_FOLLOW_UP` draft question; human review still required before scope change.
+  3. **Versioned scope tracking**: persisted immutable numbered `ScopeVersion` snapshots and
+     `ScopeChange` records in the session snapshot (same row/optimistic lock, no migration);
+     versions only on meaningful diffs; per-change type, origin, reason, source id and
+     affected deliverable; `/versions` and `/versions/compare`; non-adjacent comparisons
+     attribute changes to the originating client answer/freelancer edit; UI shows version
+     history, current marker and explained comparison.
+- Frontend: `SessionInsightsTab` version history + API-backed compare; `ResponsesTab` engine
+  chips, AI suggestion labels and follow-up hint; `AnalysisPage` refreshes server state on
+  Client responses / Client portal / Clarity tabs; `ClientPortalPage` draft copy.
+- Tests: backend **199 tests / 33 classes, 0 failures, 0 errors, 0 skipped** (local
+  PostgreSQL 5434); frontend **81 tests / 12 files, 0 failures**; `npm run build` passes.
+  New: `AiReconciliationParserTest` (8), `ResponseReconciliationTest` (6),
+  `ScopeVersionTest` (5), one Gemini reconciliation provider test, `SessionInsightsTab.test.tsx`
+  (2), ResponsesTab AI label/follow-up test.
+- Local Playwright E2E (real Gemini + local PostgreSQL, fresh client context): analysis ->
+  approve -> invitation -> client portal answers -> auto AI reconciliation
+  (`ai-reconciler-v1+rule-reconciler-v2`) -> review/apply 5 answers -> 6 versions ->
+  compare -> brief; 0 console/page errors. Real screenshots saved in `docs/round3/screenshots/`.
+- Deploy: commit `5115cee` pushed to `main`; Render deploy `live`; Vercel production `READY`.
+- Production verification (fresh browser contexts): health `UP/gemini/postgres`; no-token
+  `/versions` -> 403; hostile CORS -> 403; allowed -> 200; portal link origin is
+  `https://scope-signal-gray.vercel.app`; 12 portal questions answered without an account;
+  AI-assisted round label; 5 reviewed answers applied; 6 versions; compare shows
+  `Client answer` and `Source: q-13`; 0 console/page errors. No fake reviews were created.
+- Scans actually run: OSV querybatch 55 backend runtime Maven packages -> 0 advisories;
+  `npm audit` all severities -> 0 vulnerabilities. Base container image scan still incomplete.
+- Docs: README, `docs/01`–`04`, `docs/06`, `docs/07` updated; Round 3 report HTML/PDF and real
+  screenshots under `docs/round3/`.
+- Safety: local working-copy PostgreSQL backup from Phase 2 was kept; no recovery image or
+  Docker/database recovery asset was touched; no destructive DB command; no billing or paid
+  service activated. Residual limits: free PostgreSQL expiry 2027-01-22, base image scan,
+  AI quality depends on free Gemini quota, Google Drive/Form uploads still need the user's
+  Google account.
+
 ## Round 2 completion, live deployment and review page fix (2026-12-24)
 - Live product: https://scope-signal-gray.vercel.app (frontend) and
   https://scopesignal-backend.onrender.com (backend). Public repo:

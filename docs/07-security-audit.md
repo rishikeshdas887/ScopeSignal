@@ -2,6 +2,32 @@
 
 Date: 2026-12-24 (first pass 2026-12-23; re-verified after live deployment). Scope: backend (Spring Boot 4.1.1 / Java 21), frontend (Vite/React), local PostgreSQL on 127.0.0.1:5434 and production on Vercel + Render. No login, no OTP, no accounts: the freelancer session token and the client invitation token are the only access controls, by design.
 
+## Round 3 re-verification (26–27 December 2026)
+
+Scope: commit `5115cee` (deployed to Render `live` and Vercel `READY`) adding persisted scope versions, the AI reconciliation advisor/parser and UI changes, on top of the controls above.
+
+### Method and actual results
+- Manual review of all new/changed backend and frontend code: `ScopeVersionService`, `InsightsService.compare/attributeChanges`, `ScopeVersionController`, `AiReconciliationParser`, `ResponseReconciliationAdvisor`, `GeminiAiProvider.generateReconciliation`, `ResponseService` AI merge/follow-up logic, `SessionSnapshot` compatibility, `SessionInsightsTab`, `ResponsesTab`, `AnalysisPage` refresh and `ClientPortalPage`.
+- Automated tests: backend `mvn test` with local PostgreSQL 5434 -> **199 tests in 33 classes, 0 failures, 0 errors, 0 skipped**; frontend `npx vitest run` -> **81 tests in 12 files, 0 failures**; `npm run build` passes. New tests cover strict AI schema/evidence/question-id rejection, AI success/fallback/mapping/review/follow-up, version creation/no-duplicate/compare attribution/optimistic-lock conflict/snapshot round trip, and version-history/compare UI.
+- Dependency scans actually run on this pass: OSV `querybatch` on 55 resolved backend runtime Maven packages -> **0 advisories**; `npm audit --json` in `frontend` -> **0 vulnerabilities** (all severities). Base container image scan still not run.
+- Local Playwright E2E (real Gemini, local PostgreSQL): fresh browser contexts, portal origin `http://127.0.0.1:5173`, AI engine label `ai-reconciler-v1+rule-reconciler-v2`, 5 fully answered answers applied, 6 persisted versions, compare API, brief; **0 console/page errors**.
+- Production Playwright E2E in fresh browser contexts (Vercel + Render + Render PostgreSQL): portal origin `https://scope-signal-gray.vercel.app`, 12 approved portal questions answered without an account, AI-assisted round label, 5 reviewed answers applied, 6 versions, compare shows `Client answer` and `Source: q-13`, **0 console/page errors**. Production test session id was used only for a no-token check.
+- Live checks after deploy: `/api/health` -> `{"status":"UP","aiMode":"gemini","service":"scopesignal-backend","persistence":"postgres"}`; no-token `GET /api/analyses/<id>/versions` -> **403**; hostile CORS preflight -> **403**; allowed origin preflight -> **200**; frontend and backend security headers present (CSP, HSTS, nosniff, frame deny, referrer policy, permissions policy, no-store on API).
+
+### New controls verified in this pass
+- Version history is persisted in the same session snapshot/row as the state it describes; the existing `sessions.version` optimistic lock makes concurrent writers lose cleanly rather than rewrite history (tested in `ScopeVersionTest.concurrentWritersCannotRewriteHistory`).
+- `/api/analyses/{id}/versions` and `/compare` fall under the existing `SessionAccessInterceptor` path `/api/analyses/**`; unknown version ids return 404. No new public endpoint was added.
+- AI reconciliation wraps client text and scope data in `<reconciliation_input>` with closing-tag escaping; parser rejects unknown fields, duplicate or invented question ids, non-exact evidence quotes and conflicts outside accepted confirmed requirements. Any provider/parser failure logs the exception class only and falls back to deterministic rules.
+- AI cannot apply scope changes: only a reviewed answer with `applyToScope=true` changes requirements; AI follow-up questions are stored unapproved with origin `AI_FOLLOW_UP` and are excluded from the portal until the freelancer approves them.
+- No new secret, dependency, migration or external service was introduced; no billing was activated.
+
+### Residual risks / unverified items (updated)
+- Free Render cold start and 30–60 s wake, free PostgreSQL expiry on 22 January 2027 with no managed backup, 2 h idle session expiry, per-instance in-memory rate limits, no central monitoring/WAF.
+- AI reconciliation quality depends on the free Gemini quota/model; deterministic rules are the safe fallback. Live verification observed AI-assisted labelling and validation success, but no large-scale accuracy benchmark was run.
+- Trivy/OSV base container image scan is still incomplete; base image tags are not digest-pinned.
+- No real mobile device lab or cross-browser matrix (headless Chrome desktop and mobile viewport only); no load/soak test or multi-instance rate-limit test.
+- Google Drive PDF upload and Google Form submission still require the user's Google account and were not performed by the agent.
+
 ## Method
 - Static review of all controllers, services, persistence, filters, interceptors and DTOs.
 - Dependency scans: OSV API querybatch on resolved Maven packages (84 packages, 55 compile/runtime) and frontend `npm audit`; plus OSV Scanner 2.8.1 on frontend and `npm audit` all severities.
@@ -120,3 +146,5 @@ Date: 2026-12-24 (first pass 2026-12-23; re-verified after live deployment). Sco
 - Live E2E (24 Dec 2026, production): role gate -> sample request -> real Gemini analysis (3 confirmed, 3 unclear, 2 missing, 4 vague terms) -> edit requirement persisted -> approve 6/6 questions -> invitation -> mobile portal 390×844 -> sessionStorage draft restore -> submit answers -> responses persisted after reload -> Markdown brief download (3,699 chars) -> ledger tab -> 0 errors.
 - Live review-page check (24 Dec 2026, fresh private context): pre-warm health 200; `/` loaded ~1.47 s; CTA at y=307 (desktop) / y=286 (mobile); click -> `/reviews` ~1.25 s; reload works; mobile scrollWidth 390 (no overflow); 0 errors.
 - Local review E2E (24 Dec 2026, mock AI + local PostgreSQL + synthetic test data): client sends feedback with consent -> acknowledgement -> Read client reviews -> `/reviews` shows anonymised 5-star Palimpsest card -> reload keeps it; 0 errors.
+
+- Round 3 re-verification: backend 199 tests / 33 classes, 0 failures/errors/skipped; frontend 81 tests / 12 files, 0 failures; production Playwright E2E succeeded with 0 console/page errors; OSV 55 backend runtime packages -> 0, npm audit -> 0. See the Round 3 section above.

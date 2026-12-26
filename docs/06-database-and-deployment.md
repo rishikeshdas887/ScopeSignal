@@ -81,3 +81,12 @@
 `frontend/vercel.json` rewrites non-asset paths to `/index.html`, so refreshing
 `/analysis/<id>`, `/client/<token>`, `/reviews` or `/insights` works on Vercel.
 `/reviews` is an alias that renders the same page as `/insights`.
+
+
+## Round 3 deployment notes (26–27 December 2026)
+
+- No new migration: immutable scope versions are stored in `sessions.data` (`SessionSnapshot.scopeVersions`). Existing rows deserialize with an empty version list and fall back to event reconstruction until the next version is recorded.
+- The existing Render free PostgreSQL 16.16 instance remains the production store; `/api/health` returned `{"status":"UP","aiMode":"gemini","service":"scopesignal-backend","persistence":"postgres"}` after the Round 3 deploy.
+- Render deploy `5115ceeb` reached `live`; Vercel production `scope-signal` deployment for the same commit reached `READY`.
+- Production verification used fresh browser contexts against `https://scope-signal-gray.vercel.app` and the Render backend: invitation links point to the production frontend, portal submission works, AI-assisted reconciliation is labelled, applied answers create versions, and compare shows source attribution. See `docs/07-security-audit.md` for the verification snapshot.
+- Environment variables are unchanged: `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_PROVIDER`, `APP_PORT`, `APP_CORS_ORIGINS`, Gemini timeout variables, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_POOL_SIZE`, and rate-limit variables. No new secret or paid service is required.

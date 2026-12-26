@@ -54,3 +54,10 @@
 - Production uses Render PostgreSQL 16.16 (free, internal connection only). Sessions expire
   after 2 hours without updates (`JdbcSessionRepository.findSession`), and invitations keep
   their own 1–30 day expiry. The free Render database expires on 22 January 2027, 22:09 UTC.
+
+
+## Round 3 additions (26–27 December 2026)
+- Scope versions are freelancer-only data under `/api/analyses/{id}/versions`; no-token access returns 403 (verified locally and in production). Versions and change explanations are stored inside the session snapshot, so they are protected by the same session token.
+- AI reconciliation sends client response text and approved questions to Gemini only when a Gemini key is configured. The payload is treated as untrusted data inside `<reconciliation_input>` and closing tags are escaped. The parser rejects invented question ids, non-exact quotes, unknown fields and conflicts outside accepted requirements; failures fall back to deterministic rules.
+- AI follow-up questions have origin `AI_FOLLOW_UP`, default `approved=false`, and are not shown in the client portal until a freelancer approves them. AI suggestions never apply a scope change without the review/`applyToScope` gate.
+- No new public endpoint, migration, secret or third-party service was added in Round 3.
