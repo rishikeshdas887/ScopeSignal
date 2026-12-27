@@ -146,5 +146,6 @@ This pass added new local verification. It did not change the application code.
 ### Commit attribution
 
 - Application code commit: `52314e3`.
-- Latest documentation commit: `d350336`.
-- Production is deployed from `main` (latest main commit: `d350336`).
+- Latest documentation commit (at the time of the technical pass): `d350336`.
+- Current main HEAD: `b13fd49b5eb3157a7fb2fafa212d0aeedc480568`.
+- Production is deployed from `main`.
