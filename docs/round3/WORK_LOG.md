@@ -70,10 +70,9 @@ commit follows this log.
 ### Documentation corrections
 
 - Corrected stale current-status test totals in `README.md`: the old
-  "199 tests in 33 classes / 81 tests in 12 files" paragraph was replaced
-  with the verified rerun totals: backend 210 tests in 37 classes
-  (0 failures, 0 errors, 0 skipped) and frontend 88 tests in 15 files
-  (0 failures).
+  incorrect current-status paragraph was replaced with the verified
+  rerun totals: backend 210 tests in 37 classes (0 failures, 0
+  errors, 0 skipped) and frontend 88 tests in 15 files (0 failures).
 - Reran the backend suite on a disposable PostgreSQL instance
   (`127.0.0.1:55432`, database `scopesignal_test`) and the frontend suite
   plus `npm run build`. Backend: 210 tests, 37 classes, 0 failures,
