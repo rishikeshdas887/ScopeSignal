@@ -2,137 +2,101 @@
 
 **From vague requests to clear expectations. One scope, understood by both sides.**
 
-ScopeSignal turns an incomplete or vague client project request into a structured,
-evidence-backed project brief. It separates what the client stated (CONFIRMED),
-what is stated but unclear (UNCLEAR) and what is missing (MISSING). Every
-confirmed or unclear item keeps an exact quotation from the original request.
-Nothing becomes a confirmed requirement without backend checks and human review.
+ScopeSignal turns an incomplete or vague client project request into a structured, evidence-backed project brief. It separates what the client stated (CONFIRMED), what is stated but unclear (UNCLEAR) and what is missing (MISSING). Every confirmed or unclear item keeps an exact quotation from the original request. Nothing becomes a confirmed requirement without backend checks and human review.
 
-Built for **CodeWarriors India 2026** (BuildX / We Code Coders), Full-Stack
-Product Engineering track, by **Team SpeedVigilant** (Rishikesh Das).
+Built for **CodeWarriors India 2026** (BuildX / We Code Coders), Full-Stack Product Engineering track, by **Team SpeedVigilant** (Rishikesh Das).
 
-**Live deployment (Round 3, 26–27 December 2026):** [scope-signal-gray.vercel.app](https://scope-signal-gray.vercel.app) · backend health [scopesignal-backend.onrender.com/api/health](https://scopesignal-backend.onrender.com/api/health) (`"persistence":"postgres"`, `"aiMode":"gemini"`) · [github.com/rishikeshdas887/ScopeSignal](https://github.com/rishikeshdas887/ScopeSignal).
+**Live deployment (Round 3):** [scope-signal-gray.vercel.app](https://scope-signal-gray.vercel.app) · backend health [scopesignal-backend.onrender.com/api/health](https://scopesignal-backend.onrender.com/api/health) (`"persistence":"postgres"`).
 
 ## Current status
 
-Working product through Phase 6, hardened in the production hardening pass:
+Working product through the Round 3 commitments: a secure client portal with server drafts and multiple rounds, guarded AI response reconciliation with a reviewer decision lifecycle, and versioned scope tracking with structured diff, impact, sign-off and export.
 
-**Paste request -> backend -> AI provider -> schema check -> quote validation -> results -> Clarifications tab -> Client responses tab (reconcile and review) -> Scope brief tab (edit, copy, download).**
-
-- Requirements, ambiguities, missing decisions and clarification questions are
-  extracted and classified. Vague-word, missing-decision and question-priority
-  rules run in the backend, so gaps stay visible even if the AI misses them.
-- Every quote is checked against the original request by the backend. Failed
-  checks are flagged "Needs review".
-- Requirements tab: the freelancer can accept, reject or edit each requirement.
-  An edit re-runs the evidence rules. Anything unverified or unsupported stays
-  "Needs review" and stays out of the brief until a person accepts it.
-- Clarifications tab: question cards with priority and written reason, editable
-  text, answer type, options, Other / Not decided toggles, approve, remove,
-  reorder, add custom question and "Mark all as approved".
-- AI provider modes: Google Gemini (real) and a local heuristic mock (no API
-  call). The mock is used when no API key is set.
-- Scope brief tab: built from accepted data only. Confirmed deliverables,
-  checklist, unresolved decisions, "To be confirmed" fields, clarification
-  history and disclaimer. Editable fields can be saved, copied as Markdown or
-  downloaded as `.md`. Manual edits are kept when accepted data changes, and
-  the brief lists the sections you edited. "Regenerate from accepted data"
-  asks for confirmation first because it replaces all manual edits.
-- Client responses tab: answers submitted through the client portal appear here
-  automatically (and you can also paste answers or map them per question).
-  Deterministic rules match each answer to an approved question, keep the exact
-  source text as evidence, and suggest a state (fully answered, partially
-  answered, ambiguous, conflicting, unanswered). When Gemini is configured, an
-  optional AI advisor layer also proposes interpretation, missing details,
-  conflicts with accepted scope, and one follow-up question per unsettled answer.
-  Its JSON must pass strict schema and question-id checks and every evidence
-  quote must be an exact substring of the client response. AI failures fall back
-  to the rule results, and the round is labelled `AI-assisted + deterministic
-  rules` or `Deterministic rules`. Nothing becomes a scope change until you
-  review the answer and tick "Use this answer in the scope brief". A flexible
-  follow-up is stored as an unapproved `AI_FOLLOW_UP` draft question in
-  Clarifications; you decide whether the client ever sees it.
-- Scope versions: every initial analysis and every approved scope change stores
-  an immutable numbered snapshot inside the session row (atomic with the
-  existing optimistic lock). Requirements, classifications, deadlines,
-  deliverables, resolved and unresolved decisions are diffed; repeated saves
-  with no real change add no version. "Clarity & ledger" shows the full version
-  history and compares any two versions with added/removed/modified highlights,
-  the reason, origin (client answer, freelancer edit, brief edit), source id,
-  and affected deliverable. `GET /api/analyses/{id}/versions` and `/compare`
-  expose the same history to the freelancer only.
-- Session security: session ids are random UUIDv4 values. Each new analysis
-  also returns a random 256-bit access token once. Every session API call must
-  send it as `X-Session-Token`; the token is stored only as a SHA-256 hash on
-  the server. The browser keeps the token in `sessionStorage` for that tab, so
-  the no-login judge flow still works. A known session id without the right
-  token returns 403.
-- Rate limits on `/api` (in memory, per backend process): 5 analyses per client
-  per 60 s, 120 other API requests per client per 60 s, and 40 non-GET session
-  changes per session per 60 s. A limited request returns 429 `RATE_LIMITED`
-  with a `Retry-After` header.
-- Client reviews page: `/reviews` (also `/insights`) shows consented anonymous reviews as Palimpsest cards. **Read client reviews** is on the first screen and in the top bar; clients get a **Read client reviews** button after feedback. A consented review is shown immediately and anonymised.
-- Live deployment: Vercel frontend + Render backend + Render PostgreSQL 16.16 (free). The app pre-warms `/api/health` on load so a sleeping free backend starts while the visitor reads the first screen. GET requests retry only network/502/503/504 failures; application errors are never retried.
+- Requirements, ambiguities, missing decisions and clarification questions are extracted and classified. Vague-word, missing-decision and question-priority rules run in the backend.
+- Every quote is checked against the original request by the backend.
+- Clarifications tab: question cards with priority and reason, editable text, approval, remove, reorder and add custom question.
+- Client portal: invitation link with one-time token, expiry and revoke, no client account, approved questions only, draft autosave with optimistic version, multi-round follow-ups.
+- Client responses tab: deterministic answer states plus an optional Gemini advisor. Nothing enters the scope without a freelancer decision.
+- Reviewer decisions: `DRAFT`, `APPROVED`, `REJECTED`, `CLARIFICATION_REQUESTED`, `SETTLED`. Reject, clarification request and settle actions require a reason.
+- Scope versions: immutable hashed snapshots, structured version diff, impact summary, append-only sign-offs and Markdown impact export.
+- Production uses Vercel frontend + Render backend + Render PostgreSQL 16.16 (free).
 
 ## Round 3 official commitments
 
-All three official Round 3 commitments are implemented, tested and deployed.
+All three Round 3 commitments are implemented, tested and deployed.
 
 | Official commitment | Implemented | Tested | Deployed | Evidence |
 |---|---|---|---|---|
-| **1. Secure client clarification portal** | Yes | Yes | Yes (production verified) | One-time invitation token (hashed), expiry, revoke, no client account, approved questions only, single-choice / multi-choice / yes-no / date / number / free-text controls, one submission per link, 409 on duplicate, 404/410 for invalid/expired/revoked, stale freelancer tab refreshes when opening Client responses. |
-| **2. Advanced AI response reconciliation** | Yes | Yes | Yes (production verified) | Optional Gemini advisor behind strict schema `ai/reconciliation-schema.json` + `AiReconciliationParser`; validates approved question ids, exact evidence quotes, accepted-scope conflict ids, rejects unknown fields/duplicates; merges only as suggestions; deterministic rule fallback on any AI error/timeout/malformed output; engine label shown in UI. |
-| **3. Versioned scope tracking** | Yes | Yes | Yes (production verified) | Persisted immutable `scopeVersions` in the session snapshot; monotonic version numbers; transactional optimistic lock; versions only on meaningful diffs; per-change type, origin, reason, source id and affected deliverable; `/versions` and `/versions/compare`; UI history + compare; client-answer attribution preserved for non-adjacent comparisons. |
+| **1. Interactive client response portal** | Yes | Yes | Yes (production verified) | One-time hashed invitation token, expiry, revoke, no client account, approved questions only, single submission, draft autosave with `409 DRAFT_CONFLICT`, draft restore, and multi-round follow-up publication. |
+| **2. Response reconciliation and adaptive clarification** | Yes | Yes | Yes (production verified) | Deterministic answer states plus optional Gemini advisor with strict schema, evidence quote and question-id validation, deterministic fallback, unapproved follow-up drafts, and reviewer decision lifecycle. |
+| **3. Scope evolution ledger and impact comparison** | Yes | Yes | Yes (production verified) | Hashed immutable snapshots, structured diff with origin/source/affected deliverable, impact summary, append-only sign-off and Markdown impact export. |
 
-Supporting Round 3 work:
+Supporting work:
 
 | Capability | Status | Notes |
 |---|---|---|
-| Cold-start safe wake flow (health pre-warm + GET retries, single analysis POST) | Yes | Works with the free Render service sleep |
-| Anonymous client satisfaction + public `/insights` and `/reviews` | Yes | Consented reviews appear immediately and anonymised; aggregate statistics/comments stay behind the 5-submission threshold / moderation |
-| PostgreSQL persistence (sessions, invitations, feedback, scope versions, ledger) | Yes | Render free PostgreSQL 16.16, Singapore; no new migration needed because versions live in the session snapshot JSON; sessions expire after 2 h without updates |
+| Cold-start safe wake flow | Yes | Health pre-warm + GET retries. |
+| Anonymous client satisfaction and public insights/reviews | Yes | Consented reviews are anonymised. |
+| PostgreSQL persistence | Yes | V3 adds invitation drafts, rounds, audit events and sign-offs. |
+| Security | Yes | Hashed tokens, CORS allow-list, rate limits, security headers. |
 
 Important honesty notes:
-- Production persistence is PostgreSQL: `/api/health` returns `"persistence":"postgres"`. Without `DATABASE_URL` the backend reports `"persistence":"memory"` and data is lost on restart.
-- The Render PostgreSQL database is free and **expires on 22 January 2027, 22:09 UTC** (30-day limit). It uses Render's internal connection only; no card, billing or paid plan is used.
-- Render free web services sleep after inactivity; the first request can take 30–60 seconds. The page pre-warms health and shows a wake message. Sessions expire after 2 hours without updates.
-- Automated backend tests mock Gemini and never call the production database. JDBC integration tests run against a local PostgreSQL when `DATABASE_URL` is set; the verified run was 0 skipped.
-- AI reconciliation runs in the free Gemini API quota; if quota, latency or output validation fails, the deterministic rule reconciler is still used and the round is labelled `Deterministic rules`.
-- Base container image OS-package scan did not complete (residual risk; see `docs/07-security-audit.md`).
 
-### Round 3 verification snapshot (26–27 December 2026)
-- Backend: **199 tests in 33 classes, 0 failures, 0 errors, 0 skipped** against local PostgreSQL 5434 (`mvn test`).
-- Frontend: **81 tests in 12 files, 0 failures** (`npx vitest run`); production build passes (`npm run build`).
-- Local Playwright E2E (real Gemini, local PostgreSQL): analysis -> approve questions -> invitation -> clean client browser context -> submit portal answers -> automatic AI reconciliation (`ai-reconciler-v1+rule-reconciler-v2`) -> review and apply 5 fully answered answers -> 6 persisted scope versions -> version compare -> brief; 0 console/page errors.
-- Production Playwright E2E in fresh browser contexts (Vercel + Render + Render PostgreSQL): 12 portal questions, portal origin `https://scope-signal-gray.vercel.app`, AI-assisted round label, 5 reviewed answers applied, 6 versions, compare shows `Client answer` origin and `Source: q-13`, 0 console/page errors.
-- Dependency checks on this pass: OSV querybatch on 55 backend runtime Maven packages -> 0 advisories; `npm audit` all severities -> 0 vulnerabilities. These are automated scans, not a guarantee of complete security.
+- Backend tests use the mock AI provider and never call the production database. JDBC integration tests use local PostgreSQL.
+- Local Playwright and production Playwright runs used real Gemini and had 0 console/page errors.
+- Base container image OS scan not completed.
+- Render PostgreSQL expires on 22 January 2027, 22:09 UTC.
+
+### Round 3 verification snapshot (27 December 2026)
+
+- Backend: **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**.
+- Frontend: **88 tests in 15 files, 0 failures**.
+- Frontend production build passes.
+- Local Playwright E2E: analysis -> approve questions -> invitation -> draft save/restore in a fresh browser context -> submit round 1 -> follow-up draft -> publish round 2 -> client submission round 2 -> reviewer approval and settle -> versions, diff, impact, sign-off, export, brief. 0 console/page errors.
+- Production Playwright E2E: the same flow on the live services. 0 console/page errors.
 
 ### New REST endpoints
 
-Freelancer (session token required, `X-Session-Token`):
-- `POST /api/analyses/{id}/invitations` body `{ expiresInDays }` -> `{ invitation, token }` (token returned once)
+Freelancer:
+
+- `POST /api/analyses`
+- `GET /api/analyses/{id}`
+- `PUT /api/analyses/{id}/requirements/{requirementId}`
+- `POST /api/analyses/{id}/requirements/{requirementId}/review`
+- `PUT /api/analyses/{id}/questions`
+- `POST /api/analyses/{id}/questions/accept-unreviewed`
+- `POST /api/analyses/{id}/invitations`
 - `GET /api/analyses/{id}/invitations`
 - `POST /api/analyses/{id}/invitations/{invitationId}/revoke`
-- `POST /api/analyses/{id}/invitations/{invitationId}/request-feedback` (publishes brief, requests feedback)
-- `GET /api/analyses/{id}/insights` (clarity metrics, remaining decisions, ledger timeline, stored scope versions)
-- `GET /api/analyses/{id}/versions` (stored immutable versions with changes)
-- `GET /api/analyses/{id}/versions/compare?from=v1&to=v6` (diff with origin, source, reason and affected deliverable; defaults to first vs latest)
+- `POST /api/analyses/{id}/invitations/{invitationId}/request-feedback`
+- `POST /api/analyses/{id}/invitations/{invitationId}/rounds`
+- `GET /api/analyses/{id}/invitations/{invitationId}/history`
+- `GET /api/analyses/{id}/insights`
+- `GET /api/analyses/{id}/versions`
+- `GET /api/analyses/{id}/versions/compare`
+- `GET /api/analyses/{id}/versions/{versionId}/signoffs`
+- `POST /api/analyses/{id}/versions/{versionId}/signoffs`
+- `GET /api/analyses/{id}/versions/impact-report`
 
-Public client portal (invitation token only, no session token):
+Public client portal:
+
 - `GET /api/client/{token}`
-- `POST /api/client/{token}/responses` body `{ answers: [{ questionId, answerText }] }`
-- `POST /api/client/{token}/feedback` body `{ clarity, usefulness, accuracy, overall, comment?, consentPublic? }`
+- `PUT /api/client/{token}/draft`
+- `POST /api/client/{token}/responses`
+- `POST /api/client/{token}/feedback`
 
-Public aggregate insights:
-- `GET /api/insights/satisfaction` (hidden below threshold; aggregate numbers and moderated comments only)
-- `POST /api/insights/feedback/{feedbackId}/moderation` header `X-Moderation-Key`, body `{ moderated }`
+Public aggregate:
+
+- `GET /api/insights/satisfaction`
+- `POST /api/insights/feedback/{feedbackId}/moderation`
 
 ### Frontend routes
-- `/` role gate on a fresh visit, then workspace and new analysis
-- `/analysis/:sessionId` analysis workspace (tabs: Requirements, Clarifications, Client responses, Scope brief, Client portal, Clarity & ledger)
-- `/client/:token` client portal (no account)
-- `/reviews` public client reviews and satisfaction page (alias of `/insights`)
-- `/insights` anonymous satisfaction dashboard
+
+- `/` role gate
+- `/analysis/:sessionId` analysis workspace with Requirements, Clarifications, Client responses, Scope brief, Client portal and Clarity & ledger tabs
+- `/client/:token` client portal
+- `/reviews` and `/insights` public client reviews and aggregate insights
+
 
 ## Stack
 
@@ -347,7 +311,7 @@ The same text is available in the app with the **Use sample request** button.
 - Rate limits are in memory per backend process. With more than one backend
   instance, limits are per instance. Set `RATE_LIMIT_TRUST_FORWARDED_HEADERS=true`
   only behind a reverse proxy that overwrites `X-Forwarded-For`.
-- Known limitations: production sessions are stored in PostgreSQL and expire after 2 hours without updates (in-memory fallback clears on restart when `DATABASE_URL` is unset); there is no user login or account system (the session URL plus browser-tab token is the access capability); rate limits are per process; unnumbered pasted answers are rejected unless the freelancer maps answers to questions; deterministic conflict checks compare numbers only, while AI conflict suggestions depend on Gemini and require freelancer review; AI reconciliation can be unavailable or slower under free-tier quota, in which case deterministic rules are used; client portal drafts are stored in the browser tab only; each invitation accepts one response; the free PostgreSQL database expires on 22 January 2027; base container image scanning was not completed.
+- Known limitations: production sessions are stored in PostgreSQL and expire after 2 hours without updates (in-memory fallback clears on restart when `DATABASE_URL` is unset); there is no user login or account system (the session URL plus browser-tab token is the access capability); rate limits are per process; unnumbered pasted answers are rejected unless the freelancer maps answers to questions; deterministic conflict checks compare numbers only, while AI conflict suggestions depend on Gemini and require freelancer review; AI reconciliation can be unavailable or slower under free-tier quota, in which case deterministic rules are used; client portal drafts are stored server-side with optimistic version locking; each invitation accepts one response per round; the free PostgreSQL database expires on 22 January 2027; base container image scanning was not completed.
 - Client reviews: only comments with explicit public consent are shown. They are anonymised (email, URL, phone, @handle removed) and appear immediately, even below the 5-submission statistics threshold. Aggregate comments additionally require moderation with `X-Moderation-Key`. No fake reviews or placeholder ratings are used; the live page shows an honest empty state until a real consenting review arrives.
 - The UI states clearly that request text is sent to Google Gemini for analysis
   when a key is configured. Do not paste secrets or passwords.
@@ -380,6 +344,12 @@ The same text is available in the app with the **Use sample request** button.
 - [docs/04-ui-flow.md](docs/04-ui-flow.md)
 - [docs/PROGRESS.md](docs/PROGRESS.md)
 - [docs/07-security-audit.md](docs/07-security-audit.md)
+- [docs/round3/ARCHITECTURE.md](docs/round3/ARCHITECTURE.md)
+- [docs/round3/DATABASE.md](docs/round3/DATABASE.md)
+- [docs/round3/SECURITY.md](docs/round3/SECURITY.md)
+- [docs/round3/TEST_REPORT.md](docs/round3/TEST_REPORT.md)
+- [docs/round3/WORK_LOG.md](docs/round3/WORK_LOG.md)
+- [docs/round3/ROADMAP.md](docs/round3/ROADMAP.md)
 - Round 2 submission PDF: [ScopeSignal_Round2_Submission_SpeedVigilant.pdf](ScopeSignal_Round2_Submission_SpeedVigilant.pdf)
 - Round 2 submission source and screenshots: [docs/round2/](docs/round2/)
 - Round 3 submission PDF: [ScopeSignal_Round3_Submission_SpeedVigilant.pdf](ScopeSignal_Round3_Submission_SpeedVigilant.pdf)

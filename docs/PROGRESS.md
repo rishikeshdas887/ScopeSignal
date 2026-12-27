@@ -1,55 +1,20 @@
 # ScopeSignal — Development Log
 
-Newest entry on top. Keep entries short and factual.
+## Round 3 official commitments, deployment and verification (27 December 2026)
 
-## Round 3 official commitments, deployment and verification (2026-12-26/27)
-- Implemented the three official Round 3 commitments on the existing product:
-  1. **Secure client clarification portal**: existing one-time hashed invitation links,
-     expiry/revoke, approved questions only and single submission were kept; added
-     freelancer-tab refresh when opening Client responses so portal submissions appear
-     without a reload, clearer portal draft/single-response copy, and verified all
-     question controls (single/multiple choice, yes/no, date, number, free text, Other,
-     Not decided).
-  2. **Advanced AI response reconciliation**: added optional Gemini advisor
-     (`ai/reconciliation-prompt.txt`, `ai/reconciliation-schema.json`,
-     `AiReconciliationParser`, `ResponseReconciliationAdvisor`) after deterministic rules.
-     Strict validation of approved question ids, exact source quotes and accepted conflict
-     ids; fallback to rules on any failure; engine label
-     `ai-reconciler-v1+rule-reconciler-v2` vs `rule-reconciler-v2`; AI follow-up stored as
-     unapproved `AI_FOLLOW_UP` draft question; human review still required before scope change.
-  3. **Versioned scope tracking**: persisted immutable numbered `ScopeVersion` snapshots and
-     `ScopeChange` records in the session snapshot (same row/optimistic lock, no migration);
-     versions only on meaningful diffs; per-change type, origin, reason, source id and
-     affected deliverable; `/versions` and `/versions/compare`; non-adjacent comparisons
-     attribute changes to the originating client answer/freelancer edit; UI shows version
-     history, current marker and explained comparison.
-- Frontend: `SessionInsightsTab` version history + API-backed compare; `ResponsesTab` engine
-  chips, AI suggestion labels and follow-up hint; `AnalysisPage` refreshes server state on
-  Client responses / Client portal / Clarity tabs; `ClientPortalPage` draft copy.
-- Tests: backend **199 tests / 33 classes, 0 failures, 0 errors, 0 skipped** (local
-  PostgreSQL 5434); frontend **81 tests / 12 files, 0 failures**; `npm run build` passes.
-  New: `AiReconciliationParserTest` (8), `ResponseReconciliationTest` (6),
-  `ScopeVersionTest` (5), one Gemini reconciliation provider test, `SessionInsightsTab.test.tsx`
-  (2), ResponsesTab AI label/follow-up test.
-- Local Playwright E2E (real Gemini + local PostgreSQL, fresh client context): analysis ->
-  approve -> invitation -> client portal answers -> auto AI reconciliation
-  (`ai-reconciler-v1+rule-reconciler-v2`) -> review/apply 5 answers -> 6 versions ->
-  compare -> brief; 0 console/page errors. Real screenshots saved in `docs/round3/screenshots/`.
-- Deploy: commit `5115cee` pushed to `main`; Render deploy `live`; Vercel production `READY`.
-- Production verification (fresh browser contexts): health `UP/gemini/postgres`; no-token
-  `/versions` -> 403; hostile CORS -> 403; allowed -> 200; portal link origin is
-  `https://scope-signal-gray.vercel.app`; 12 portal questions answered without an account;
-  AI-assisted round label; 5 reviewed answers applied; 6 versions; compare shows
-  `Client answer` and `Source: q-13`; 0 console/page errors. No fake reviews were created.
-- Scans actually run: OSV querybatch 55 backend runtime Maven packages -> 0 advisories;
-  `npm audit` all severities -> 0 vulnerabilities. Base container image scan still incomplete.
-- Docs: README, `docs/01`–`04`, `docs/06`, `docs/07` updated; Round 3 report HTML/PDF and real
-  screenshots under `docs/round3/`.
-- Safety: local working-copy PostgreSQL backup from Phase 2 was kept; no recovery image or
-  Docker/database recovery asset was touched; no destructive DB command; no billing or paid
-  service activated. Residual limits: free PostgreSQL expiry 2027-01-22, base image scan,
-  AI quality depends on free Gemini quota, Google Drive/Form uploads still need the user's
-  Google account.
+- Commit `52314e34bc089e35b5045633ff0586cd48bb761e` (`52314e3`) completed the three Round 3 commitments: interactive client portal with server drafts and multi-round, response reconciliation and adaptive clarification with reviewer lifecycle, and versioned scope tracking with hashed snapshots, structured diff, impact, sign-off and export.
+- The same commit was pushed to `main`.
+- Render and Vercel rebuilt the backend and frontend.
+- Production health: `status=UP`, `aiMode=gemini`, `persistence=postgres`.
+- Backend tests: **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**.
+- Frontend tests: **88 tests in 15 files, 0 failures**.
+- Frontend production build: passes.
+- Local Playwright (real Gemini + local PostgreSQL): 16 steps passed. 0 console errors and 0 failed network requests.
+- Production Playwright (fresh browser contexts, live services): same 16 steps passed. 0 console errors and 0 failed network requests.
+- New backend tests: `PortalRound3Test` 3, `ResponseReconciliationRound3Test` 3, `ScopeEvolutionRound3Test` 4, `JdbcRound3PersistenceTest` 1.
+- New frontend tests: `ClientPortalRound3.test.tsx` 2, `ResponsesTabRound3.test.tsx` 3, `SessionInsightsRound3.test.tsx` 2.
+- V3 migration is additive and idempotent. The local backup was `/tmp/scopesignal_r3_pre_v3_backup.dump`.
+- Docs: `docs/round3/ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, `TEST_REPORT.md`, `WORK_LOG.md`, `ROADMAP.md`, updated `README.md`, and regenerated `docs/round3/round3-submission.html` and `ScopeSignal_Round3_Submission_SpeedVigilant.pdf`.
 
 ## Round 2 completion, live deployment and review page fix (2026-12-24)
 - Live product: https://scope-signal-gray.vercel.app (frontend) and
