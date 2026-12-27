@@ -350,6 +350,7 @@ The same text is available in the app with the **Use sample request** button.
 - [docs/round3/TEST_REPORT.md](docs/round3/TEST_REPORT.md)
 - [docs/round3/WORK_LOG.md](docs/round3/WORK_LOG.md)
 - [docs/round3/ROADMAP.md](docs/round3/ROADMAP.md)
+- [docs/round3/CHECKLIST.md](docs/round3/CHECKLIST.md)
 - Round 2 submission PDF: [ScopeSignal_Round2_Submission_SpeedVigilant.pdf](ScopeSignal_Round2_Submission_SpeedVigilant.pdf)
 - Round 2 submission source and screenshots: [docs/round2/](docs/round2/)
 - Round 3 submission PDF: [ScopeSignal_Round3_Submission_SpeedVigilant.pdf](ScopeSignal_Round3_Submission_SpeedVigilant.pdf)
