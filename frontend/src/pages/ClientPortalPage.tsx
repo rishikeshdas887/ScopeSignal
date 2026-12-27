@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
   getClientPortal,
+  saveClientDraft,
   submitClientAnswers,
   submitClientFeedback,
 } from '../api/client';
-import type { ClientBrief, ClientPortalView, ClientQuestion } from '../api/types';
+import type { ClientBrief, ClientPortalView, ClientQuestion, ClientRoundView } from '../api/types';
 
 interface ClientPortalPageProps {
   token: string;
@@ -97,38 +98,57 @@ function ClientBriefView({ brief }: { brief: ClientBrief }) {
 }
 
 const FALLBACK_ERROR = 'Could not open this invitation link.';
-const DRAFT_PREFIX = 'scopesignal.clientDraft.';
+const DRAFT_DEBOUNCE_MS = 700;
+const ROUND_STATUS_LABEL: Record<ClientRoundView['status'], string> = {
+  OPEN: 'Open now',
+  ANSWERED: 'Answers received',
+  CLOSED: 'Closed',
+};
 
-interface PortalDraft {
+interface DraftState {
   answers: Record<string, string>;
   multi: Record<string, string[]>;
   otherText: Record<string, string>;
 }
 
-/** Restores answers saved in this browser tab before the client submits. */
-function loadDraft(token: string): PortalDraft {
-  try {
-    const raw = sessionStorage.getItem(DRAFT_PREFIX + token);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PortalDraft>;
-      return {
-        answers: parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {},
-        multi: parsed.multi && typeof parsed.multi === 'object' ? parsed.multi : {},
-        otherText: parsed.otherText && typeof parsed.otherText === 'object' ? parsed.otherText : {},
-      };
-    }
-  } catch {
-    // Keep the form usable when storage is blocked or the saved draft is corrupt.
-  }
-  return { answers: {}, multi: {}, otherText: {} };
+function containsOption(answer: string, option: string): boolean {
+  const a = answer.toLowerCase().replace(/\s+/g, ' ');
+  const o = option.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!o) return false;
+  const escaped = o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(a);
 }
 
-function clearDraft(token: string): void {
-  try {
-    sessionStorage.removeItem(DRAFT_PREFIX + token);
-  } catch {
-    // Nothing to clear when storage is blocked.
+/** Rebuilds the form controls from server-saved answer text. */
+function restoreDraft(questions: ClientQuestion[], saved: Record<string, string>): DraftState {
+  const answers: Record<string, string> = {};
+  const multi: Record<string, string[]> = {};
+  const otherText: Record<string, string> = {};
+  for (const q of questions) {
+    const raw = saved[q.id];
+    if (!raw) continue;
+    if (q.answerType === 'MULTI_CHOICE') {
+      const selected = q.options.filter((option) => containsOption(raw, option));
+      if (q.allowNotDecided && containsOption(raw, 'Not decided yet')) {
+        selected.push('Not decided yet');
+      }
+      multi[q.id] = selected.length > 0 ? selected : [raw];
+    } else if (q.answerType === 'SINGLE_CHOICE' || q.answerType === 'YES_NO') {
+      const options = q.answerType === 'YES_NO' ? ['Yes', 'No'] : q.options;
+      const match = options.find((option) => option.toLowerCase() === raw.toLowerCase() || containsOption(raw, option));
+      if (match) {
+        answers[q.id] = match;
+      } else if (q.allowOther) {
+        answers[q.id] = '__other__';
+        otherText[q.id] = raw;
+      } else {
+        answers[q.id] = raw;
+      }
+    } else {
+      answers[q.id] = raw;
+    }
   }
+  return { answers, multi, otherText };
 }
 
 function errorCopy(code: string | null): { heading: string; hint: string } {
@@ -156,12 +176,28 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
 
-  const [answers, setAnswers] = useState<Record<string, string>>(() => loadDraft(token).answers);
-  const [multi, setMulti] = useState<Record<string, string[]>>(() => loadDraft(token).multi);
-  const [otherText, setOtherText] = useState<Record<string, string>>(() => loadDraft(token).otherText);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [multi, setMulti] = useState<Record<string, string[]>>({});
+  const [otherText, setOtherText] = useState<Record<string, string>>({});
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [ack, setAck] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [reloadRequired, setReloadRequired] = useState(false);
+
+  const draftVersionRef = useRef(0);
+  const lastSavedRef = useRef('[]');
+  const skipSaveRef = useRef(false);
+  const savingRef = useRef(false);
+  const blockedRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<{
+    payload: { questionId: string; answerText: string }[];
+    serialized: string;
+    round: number;
+  } | null>(null);
 
   const [ratings, setRatings] = useState({ clarity: 0, usefulness: 0, accuracy: 0, overall: 0 });
   const [comment, setComment] = useState('');
@@ -176,12 +212,31 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
     setLoading(true);
     setError(null);
     setErrorCode(null);
+    setAnswerError(null);
+    setAck(null);
+    setFeedbackAck(null);
     getClientPortal(token)
       .then((data) => {
-        if (active) {
-          setView(data);
-          setFeedbackDone(data.feedbackSubmitted);
-        }
+        if (!active) return;
+        const ordered = data.questions.slice().sort((a, b) => a.order - b.order);
+        const restored = restoreDraft(ordered, data.draftAnswers ?? {});
+        setAnswers(restored.answers);
+        setMulti(restored.multi);
+        setOtherText(restored.otherText);
+        draftVersionRef.current = data.draftVersion ?? 0;
+        setDraftRestored(Boolean(data.draftRestored));
+        setSaveState('idle');
+        setSaveMessage(null);
+        setReloadRequired(false);
+        blockedRef.current = false;
+        pendingRef.current = null;
+        const restoredPayload = ordered
+          .map((q) => ({ questionId: q.id, answerText: (data.draftAnswers ?? {})[q.id] ?? '' }))
+          .filter((a) => a.answerText.length > 0);
+        lastSavedRef.current = JSON.stringify(restoredPayload);
+        skipSaveRef.current = true;
+        setView(data);
+        setFeedbackDone(data.feedbackSubmitted);
       })
       .catch((e) => {
         if (active) {
@@ -196,20 +251,6 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
       active = false;
     };
   }, [token]);
-
-  useEffect(() => {
-    if (loading || !view || view.alreadyResponded) {
-      return;
-    }
-    try {
-      sessionStorage.setItem(
-        DRAFT_PREFIX + token,
-        JSON.stringify({ answers, multi, otherText } satisfies PortalDraft),
-      );
-    } catch {
-      // Draft saving is a convenience; submission still works without storage.
-    }
-  }, [loading, view, token, answers, multi, otherText]);
 
   const questions = useMemo<ClientQuestion[]>(
     () => (view ? view.questions.slice().sort((a, b) => a.order - b.order) : []),
@@ -235,6 +276,134 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
 
   const answeredCount = questions.filter((q) => finalAnswer(q).length > 0).length;
 
+  function currentPayload(): { questionId: string; answerText: string }[] {
+    return questions
+      .map((q) => ({ questionId: q.id, answerText: finalAnswer(q) }))
+      .filter((a) => a.answerText.length > 0);
+  }
+
+  async function persistDraft(
+    payload: { questionId: string; answerText: string }[],
+    serialized: string,
+    roundNumber: number,
+  ) {
+    if (savingRef.current) {
+      pendingRef.current = { payload, serialized, round: roundNumber };
+      return;
+    }
+    savingRef.current = true;
+    setSaveState('saving');
+    setSaveMessage(null);
+    try {
+      const result = await saveClientDraft(token, {
+        roundNumber,
+        answers: payload,
+        draftVersion: draftVersionRef.current,
+      });
+      if (result && typeof result.version === 'number') {
+        draftVersionRef.current = result.version;
+      }
+      lastSavedRef.current = serialized;
+      blockedRef.current = false;
+      setReloadRequired(false);
+      setDraftRestored(false);
+      setSaveState('saved');
+      setSaveMessage(null);
+    } catch (e) {
+      const apiError = e instanceof ApiError ? e : null;
+      const blocked =
+        apiError?.code === 'DRAFT_CONFLICT' ||
+        apiError?.code === 'ROUND_CHANGED' ||
+        apiError?.code === 'INVITATION_COMPLETED' ||
+        apiError?.code === 'INVITATION_EXPIRED' ||
+        apiError?.code === 'INVITATION_REVOKED';
+      if (blocked) {
+        blockedRef.current = true;
+        pendingRef.current = null;
+        setReloadRequired(true);
+        setSaveState('failed');
+        setSaveMessage(apiError?.message ?? 'This round changed. Reload the page to continue.');
+      } else {
+        setSaveState('failed');
+        setSaveMessage('Could not save your draft. Check your connection and try again.');
+      }
+    } finally {
+      savingRef.current = false;
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      if (pending && !blockedRef.current && pending.serialized !== lastSavedRef.current) {
+        setTimeout(() => void persistDraft(pending.payload, pending.serialized, pending.round), 0);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (loading || !view || view.alreadyResponded || questions.length === 0) {
+      return;
+    }
+    const payload = currentPayload();
+    const serialized = JSON.stringify(payload);
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      lastSavedRef.current = serialized;
+      return;
+    }
+    if (serialized === lastSavedRef.current || blockedRef.current) {
+      return;
+    }
+    setSaveState('saving');
+    setDraftRestored(false);
+    setSaveMessage(null);
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    const roundNumber = view.currentRound ?? 1;
+    saveTimerRef.current = setTimeout(() => {
+      void persistDraft(payload, serialized, roundNumber);
+    }, DRAFT_DEBOUNCE_MS);
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, view, questions, answers, multi, otherText]);
+
+  useEffect(() => {
+    function onOnline() {
+      if (view && !view.alreadyResponded && saveState === 'failed' && !reloadRequired && !blockedRef.current) {
+        const payload = currentPayload();
+        void persistDraft(payload, JSON.stringify(payload), view.currentRound ?? 1);
+      }
+    }
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, answers, multi, otherText, saveState, reloadRequired]);
+
+  useEffect(() => {
+    function onPageHide() {
+      if (!view || view.alreadyResponded || blockedRef.current || questions.length === 0) {
+        return;
+      }
+      const payload = currentPayload();
+      const serialized = JSON.stringify(payload);
+      if (serialized === lastSavedRef.current) {
+        return;
+      }
+      void saveClientDraft(
+        token,
+        { roundNumber: view.currentRound ?? 1, answers: payload, draftVersion: draftVersionRef.current },
+        true,
+      ).catch(() => {
+        // The normal retry path handles a failed save when the client returns.
+      });
+    }
+    window.addEventListener('pagehide', onPageHide);
+    return () => window.removeEventListener('pagehide', onPageHide);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, view, questions, answers, multi, otherText]);
+
   function toggleMulti(qid: string, option: string) {
     setAnswerError(null);
     setMulti((prev) => {
@@ -246,11 +415,16 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
     });
   }
 
+  function retrySave() {
+    if (!view) return;
+    blockedRef.current = false;
+    const payload = currentPayload();
+    void persistDraft(payload, JSON.stringify(payload), view.currentRound ?? 1);
+  }
+
   async function sendAnswers() {
     if (submitting) return;
-    const payload = questions
-      .map((q) => ({ questionId: q.id, answerText: finalAnswer(q) }))
-      .filter((a) => a.answerText.length > 0);
+    const payload = currentPayload();
     if (payload.length === 0) {
       setAnswerError('Answer at least one question before you submit.');
       return;
@@ -262,11 +436,57 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
     setSubmitting(true);
     setAnswerError(null);
     try {
-      const result = await submitClientAnswers(token, payload);
-      clearDraft(token);
+      const roundNumber = view?.currentRound ?? 1;
+      const result = await submitClientAnswers(
+        token,
+        payload,
+        view?.currentRound === undefined ? undefined : roundNumber,
+      );
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+      blockedRef.current = true;
+      lastSavedRef.current = JSON.stringify(payload);
       setAck(result.message);
-      setView((prev) => (prev ? { ...prev, alreadyResponded: true, status: 'COMPLETED' } : prev));
+      setSaveState('idle');
+      setSaveMessage(null);
+      setDraftRestored(false);
+      setView((prev) => {
+        if (!prev) return prev;
+        const answerMap = Object.fromEntries(payload.map((a) => [a.questionId, a.answerText]));
+        const rounds = prev.rounds?.map((round) =>
+          round.roundNumber === roundNumber
+            ? {
+                ...round,
+                status: 'ANSWERED' as const,
+                answers: answerMap,
+                answeredCount: payload.length,
+                submittedAt: result.submittedAt ?? new Date().toISOString(),
+              }
+            : round,
+        );
+        return {
+          ...prev,
+          alreadyResponded: true,
+          status: 'COMPLETED' as const,
+          draftAnswers: {},
+          draftVersion: 0,
+          answeredCount: payload.length,
+          rounds,
+        };
+      });
     } catch (e) {
+      if (e instanceof ApiError && (e.code === 'INVITATION_EXPIRED' || e.code === 'INVITATION_REVOKED')) {
+        setView(null);
+        setError(e.message);
+        setErrorCode(e.code);
+        return;
+      }
+      if (e instanceof ApiError && e.code === 'INVITATION_COMPLETED') {
+        setAck('The answers for this round were already submitted.');
+        setView((prev) => (prev ? { ...prev, alreadyResponded: true, status: 'COMPLETED' } : prev));
+        return;
+      }
       setAnswerError(e instanceof ApiError ? e.message : 'Could not send your answers. Please try again.');
     } finally {
       setSubmitting(false);
@@ -343,6 +563,55 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
         </p>
       </section>
 
+      {view.rounds && view.rounds.length > 0 && (
+        <section className="card portal-rounds" aria-labelledby="rounds-heading">
+          <span className="eyebrow">Invitation progress</span>
+          <h2 id="rounds-heading">Rounds for this invitation</h2>
+          <ol className="round-timeline">
+            {view.rounds
+              .slice()
+              .sort((a, b) => a.roundNumber - b.roundNumber)
+              .map((round) => (
+                <li key={round.roundNumber} className={`round-item round-${round.status.toLowerCase()}`}>
+                  <div className="round-item-head">
+                    <strong>Round {round.roundNumber}</strong>
+                    <span
+                      className={`status-chip status-${
+                        round.status === 'ANSWERED'
+                          ? 'completed'
+                          : round.status === 'OPEN'
+                            ? 'active'
+                            : 'expired'
+                      }`}
+                    >
+                      {ROUND_STATUS_LABEL[round.status]}
+                    </span>
+                    <span className="field-help">
+                      {round.answeredCount} of {round.questionCount} answered
+                    </span>
+                  </div>
+                  {round.status !== 'OPEN' &&
+                    round.questions.some((q) => round.answers[q.id]) && (
+                      <details className="round-answers">
+                        <summary>View your answers from round {round.roundNumber}</summary>
+                        <ul>
+                          {round.questions
+                            .filter((q) => round.answers[q.id])
+                            .map((q) => (
+                              <li key={q.id}>
+                                <strong>{q.text}</strong>
+                                <span>{round.answers[q.id]}</span>
+                              </li>
+                            ))}
+                        </ul>
+                      </details>
+                    )}
+                </li>
+              ))}
+          </ol>
+        </section>
+      )}
+
       {ack && (
         <p role="status" aria-live="polite" className="alert alert-success">
           {ack}
@@ -359,7 +628,10 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
         <section aria-labelledby="questions-heading">
           <div className="portal-progress">
             <div className="card-head">
-              <h2 id="questions-heading">Clarification questions</h2>
+              <h2 id="questions-heading">
+                Clarification questions · round {view.currentRound ?? 1}
+                {view.totalRounds && view.totalRounds > 1 ? ` of ${view.totalRounds}` : ''}
+              </h2>
               <span className="field-help">
                 {answeredCount} of {questions.length} answered
               </span>
@@ -376,6 +648,42 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
                 className="progress-fill"
                 style={{ width: `${questions.length === 0 ? 0 : (answeredCount / questions.length) * 100}%` }}
               />
+            </div>
+            <div className="draft-status-row">
+              {saveState === 'saving' && (
+                <span role="status" aria-live="polite" className="draft-status draft-saving">
+                  Saving draft…
+                </span>
+              )}
+              {saveState === 'saved' && (
+                <span role="status" aria-live="polite" className="draft-status draft-saved">
+                  Saved on server
+                </span>
+              )}
+              {saveState === 'failed' && (
+                <span role="status" aria-live="polite" className="draft-status draft-failed">
+                  Save failed
+                </span>
+              )}
+              {saveState === 'idle' && draftRestored && (
+                <span role="status" aria-live="polite" className="draft-status draft-saved">
+                  Draft restored from server
+                </span>
+              )}
+              {saveMessage && (
+                <div role="alert" className="alert alert-danger draft-alert">
+                  <span>{saveMessage}</span>{' '}
+                  {reloadRequired ? (
+                    <button type="button" className="btn btn-small" onClick={() => window.location.reload()}>
+                      Reload invitation
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-small" onClick={retrySave}>
+                      Retry save
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -395,6 +703,7 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
                   <p id={qLabelId} className="portal-question-text">
                     {q.text}
                   </p>
+                  {q.whyAsked && <p className="answer-note">Why we ask: {q.whyAsked}</p>}
 
                   {isChoice && (
                     <div role="radiogroup" aria-labelledby={qLabelId} className="choice-list">
@@ -565,8 +874,8 @@ export default function ClientPortalPage({ token, navigate }: ClientPortalPagePr
               {submitting ? 'Sending…' : 'Send answers'}
             </button>
             <span className="field-help">
-              Your answers are saved as a draft in this browser tab until you send them. You can send one
-              response with this link.
+              Your answers save automatically on the server as a draft. You can close this page and reopen the
+              same link on another browser or device to continue. You can send one response per round.
             </span>
           </div>
         </section>

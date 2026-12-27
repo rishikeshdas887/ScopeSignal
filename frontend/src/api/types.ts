@@ -75,6 +75,11 @@ export interface ClarificationQuestion {
   approved: boolean;
   origin: string;
   order: number;
+  /** Lineage fields for adaptive follow-up questions. */
+  parentQuestionId?: string | null;
+  lifecycleState?: string | null;
+  whyAsked?: string | null;
+  roundNumber?: number;
 }
 
 export interface AnalysisResult {
@@ -105,6 +110,10 @@ export interface ResponseAnswer {
   note: string;
   relatedRequirementIds: string[];
   appliedRequirementId: string | null;
+  /** Reviewer decision lifecycle: DRAFT, APPROVED, REJECTED, CLARIFICATION_REQUESTED, SETTLED. */
+  decisionState?: string;
+  decisionReason?: string | null;
+  decisionAt?: string | null;
 }
 
 export interface ClientResponse {
@@ -121,6 +130,8 @@ export interface AnswerReview {
   answerText: string;
   interpretation: string;
   applyToScope: boolean;
+  action?: 'APPROVE' | 'REJECT' | 'REQUEST_CLARIFICATION' | 'SETTLE';
+  reason?: string;
 }
 
 export interface ResponseAnswerInput {
@@ -214,6 +225,10 @@ export interface InvitationView {
   feedbackRequested: boolean;
   feedbackSubmitted: boolean;
   briefPublished: boolean;
+  currentRound?: number;
+  totalRounds?: number;
+  openRound?: boolean;
+  draftSaved?: boolean;
 }
 
 export interface CreatedInvitation {
@@ -230,6 +245,7 @@ export interface ClientQuestion {
   allowOther: boolean;
   allowNotDecided: boolean;
   order: number;
+  whyAsked?: string | null;
 }
 
 export interface ClientBrief {
@@ -247,6 +263,17 @@ export interface ClientBrief {
   disclaimer: string;
 }
 
+export interface ClientRoundView {
+  roundNumber: number;
+  status: 'OPEN' | 'ANSWERED' | 'CLOSED';
+  answeredCount: number;
+  questionCount: number;
+  questions: ClientQuestion[];
+  answers: Record<string, string>;
+  publishedAt?: string | null;
+  submittedAt?: string | null;
+}
+
 export interface ClientPortalView {
   status: InvitationStatus;
   expiresAt: string;
@@ -258,6 +285,32 @@ export interface ClientPortalView {
   feedbackRequested: boolean;
   feedbackSubmitted: boolean;
   privacyNotice: string;
+  currentRound?: number;
+  totalRounds?: number;
+  rounds?: ClientRoundView[];
+  draftAnswers?: Record<string, string>;
+  draftVersion?: number;
+  answeredCount?: number;
+  totalQuestions?: number;
+  draftRestored?: boolean;
+}
+
+export interface ClientDraftView {
+  status: string;
+  roundNumber: number;
+  answers: Record<string, string>;
+  version: number;
+  updatedAt: string;
+}
+
+export interface InvitationHistoryEvent {
+  id: string;
+  invitationId: string;
+  type: string;
+  roundNumber: number | null;
+  actor: string;
+  detail: string;
+  createdAt: string;
 }
 
 export interface ClientAnswerInput {
@@ -342,6 +395,26 @@ export interface ScopeVersion {
   sourceId?: string | null;
   changes?: ScopeChange[];
   unresolvedDecisions?: string[];
+  /** SHA-256 of immutable snapshot contents. */
+  snapshotHash?: string;
+  hashValid?: boolean;
+}
+
+export interface ScopeImpact {
+  affectedDeliverables: string[];
+  checklistChanges: string[];
+  deadlineChanges: string[];
+  briefSectionsAffected: string[];
+  resolvedDecisions: string[];
+  openDecisions: string[];
+  dependencyChanges: string[];
+  priorityChanges: string[];
+  budgetCalculable: boolean;
+  budgetNote: string;
+  checklistNote: string;
+  dependencyNote: string;
+  priorityNote: string;
+  disclaimer: string;
 }
 
 export interface ScopeVersionComparison {
@@ -351,6 +424,38 @@ export interface ScopeVersionComparison {
   added: number;
   removed: number;
   modified: number;
+  impact?: ScopeImpact;
+  fromHashValid?: boolean;
+  toHashValid?: boolean;
+}
+
+export interface ScopeSignOff {
+  id: string;
+  sessionId: string;
+  versionId: string;
+  previousVersionId: string | null;
+  proposedChange: string;
+  reviewer: string;
+  decision: 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
+  reason: string;
+  sourceEvidence: string | null;
+  clientResponseId: string | null;
+  affectedRequirements: string[];
+  affectedDeliverables: string[];
+  createdAt: string;
+}
+
+export interface ScopeSignOffInput {
+  requestId: string;
+  previousVersionId?: string | null;
+  proposedChange: string;
+  reviewer: string;
+  decision: ScopeSignOff['decision'];
+  reason: string;
+  sourceEvidence?: string;
+  clientResponseId?: string;
+  affectedRequirements?: string[];
+  affectedDeliverables?: string[];
 }
 
 export interface SessionInsights {

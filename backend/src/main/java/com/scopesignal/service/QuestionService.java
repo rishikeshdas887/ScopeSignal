@@ -50,6 +50,8 @@ public class QuestionService {
 
         Set<String> knownRequirementIds = new HashSet<>();
         session.analysis().requirements().forEach(r -> knownRequirementIds.add(r.id()));
+        Map<String, ClarificationQuestion> existingById = new java.util.HashMap<>();
+        session.analysis().questions().forEach(q -> existingById.put(q.id(), q));
 
         Set<String> usedIds = new HashSet<>();
         List<ClarificationQuestion> prepared = new ArrayList<>();
@@ -115,15 +117,27 @@ public class QuestionService {
                 usedIds.add(id);
             }
             String origin = in.origin() == null || in.origin().isBlank() ? "CUSTOM" : in.origin().trim();
-            if (!origin.equals("AI") && !origin.equals("RULE") && !origin.equals("FOLLOW_UP")) {
+            if (!origin.equals("AI") && !origin.equals("RULE") && !origin.equals("FOLLOW_UP")
+                    && !origin.equals("AI_FOLLOW_UP")) {
                 origin = "CUSTOM";
             }
             int order = in.order() == null ? i : in.order();
 
+            // Lineage and lifecycle metadata survive edits because the client may omit them.
+            ClarificationQuestion previous = existingById.get(id);
+            String parentQuestionId = previous == null ? null : previous.parentQuestionId();
+            String whyAsked = previous == null ? null : previous.whyAsked();
+            int roundNumber = previous == null ? 0 : previous.roundNumber();
+            String lifecycle = previous == null ? null : previous.lifecycleState();
+            boolean approved = Boolean.TRUE.equals(in.approved());
+            if (lifecycle == null || ClarificationQuestion.DRAFT.equals(lifecycle)) {
+                lifecycle = approved ? ClarificationQuestion.APPROVED : ClarificationQuestion.DRAFT;
+            }
+
             prepared.add(new ClarificationQuestion(
                     id, text, reason, in.priority(), priorityReason, in.answerType(),
                     List.copyOf(options), allowOther, allowNotDecided, List.copyOf(related),
-                    Boolean.TRUE.equals(in.approved()), origin, order));
+                    approved, origin, order, parentQuestionId, lifecycle, whyAsked, roundNumber));
         }
 
         prepared.sort(Comparator.comparingInt(ClarificationQuestion::order));
@@ -133,7 +147,8 @@ public class QuestionService {
             saved.add(new ClarificationQuestion(
                     q.id(), q.text(), q.reason(), q.priority(), q.priorityReason(), q.answerType(),
                     q.options(), q.allowOther(), q.allowNotDecided(), q.relatedRequirementIds(),
-                    q.approved(), q.origin(), n));
+                    q.approved(), q.origin(), n, q.parentQuestionId(), q.lifecycleState(), q.whyAsked(),
+                    q.roundNumber()));
             n++;
         }
         long approvedCount = saved.stream().filter(ClarificationQuestion::approved).count();
@@ -147,10 +162,7 @@ public class QuestionService {
     public synchronized List<ClarificationQuestion> approveAll(String sessionId) {
         SessionState session = require(sessionId);
         List<ClarificationQuestion> approved = session.analysis().questions().stream()
-                .map(q -> new ClarificationQuestion(
-                        q.id(), q.text(), q.reason(), q.priority(), q.priorityReason(), q.answerType(),
-                        q.options(), q.allowOther(), q.allowNotDecided(), q.relatedRequirementIds(),
-                        true, q.origin(), q.order()))
+                .map(q -> q.withApproval(true))
                 .toList();
         long approvedCount = approved.stream().filter(ClarificationQuestion::approved).count();
         ScopeEvent event = ScopeEvents.of(ScopeEvent.CLARIFICATION_ACCEPTED, "FREELANCER", null, null, null,

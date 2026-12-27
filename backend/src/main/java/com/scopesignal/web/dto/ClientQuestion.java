@@ -15,10 +15,20 @@ public record ClientQuestion(
         List<String> options,
         boolean allowOther,
         boolean allowNotDecided,
-        int order) {
+        int order,
+        String whyAsked) {
+
+    public ClientQuestion(String id, String text, Priority priority, AnswerType answerType, List<String> options,
+                          boolean allowOther, boolean allowNotDecided, int order) {
+        this(id, text, priority, answerType, options, allowOther, allowNotDecided, order, null);
+    }
 
     public static ClientQuestion of(ClarificationQuestion q) {
+        String why = q.whyAsked();
+        if (why == null && q.parentQuestionId() != null) {
+            why = "This follow-up asks for the detail that was not settled in an earlier answer.";
+        }
         return new ClientQuestion(q.id(), q.text(), q.priority(), q.answerType(), q.options(),
-                q.allowOther(), q.allowNotDecided(), q.order());
+                q.allowOther(), q.allowNotDecided(), q.order(), why);
     }
 }

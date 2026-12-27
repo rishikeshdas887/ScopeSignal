@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ApiError, compareScopeVersions, getSessionInsights } from '../api/client';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  ApiError,
+  compareScopeVersions,
+  createScopeVersionSignOff,
+  getImpactReportMarkdown,
+  getScopeVersionSignOffs,
+  getSessionInsights,
+} from '../api/client';
 import type {
   ScopeChange,
+  ScopeSignOff,
   ScopeVersion,
   ScopeVersionComparison,
   ScopeVersionItem,
@@ -15,6 +23,7 @@ const EVENT_LABEL: Record<string, string> = {
   REQUIREMENT_ADDED: 'Requirement added',
   REQUIREMENT_REMOVED: 'Requirement removed',
   CLIENT_ANSWER: 'Client answer reviewed',
+  ANSWER_DECISION: 'Reviewer decision',
   CLIENT_RESPONSE: 'Client response',
   FREELANCER_EDIT: 'Freelancer edit',
   CLARIFICATION_ACCEPTED: 'Clarification accepted',
@@ -88,16 +97,14 @@ function ChangeRow({ change }: { change: ScopeChange }) {
       </div>
       {(change.before || change.after) && (
         <div className="diff-values">
-          {change.before && (
-            <span className="diff-old">
-              <span className="sr-only">Before: </span>− {change.before}
-            </span>
-          )}
-          {change.after && (
-            <span className="diff-new">
-              <span className="sr-only">After: </span>+ {change.after}
-            </span>
-          )}
+          <span className="diff-old">
+            <span className="diff-side-label">Before</span>
+            <span className="sr-only">Before: </span>− {change.before ?? 'Not present'}
+          </span>
+          <span className="diff-new">
+            <span className="diff-side-label">After</span>
+            <span className="sr-only">After: </span>+ {change.after ?? 'Not present'}
+          </span>
         </div>
       )}
       {change.explanation && <p className="change-explain">{change.explanation}</p>}
@@ -132,6 +139,29 @@ function VersionMeta({ version, current }: { version: ScopeVersion; current: boo
         )}
       </p>
       {version.reason && <p className="panel-hint">{version.reason}</p>}
+      {version.sourceId && <p className="change-meta">Related decision or response: {version.sourceId}</p>}
+      {version.snapshotHash && (
+        <p className="change-meta hash-line">
+          Snapshot SHA-256: <code>{version.snapshotHash}</code>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ImpactList({ title, items, empty }: { title: string; items: string[]; empty: string }) {
+  return (
+    <div className="impact-block">
+      <h4>{title}</h4>
+      {items.length === 0 ? (
+        <p className="empty-state">{empty}</p>
+      ) : (
+        <ul className="plain-list compact-list">
+          {items.map((item, i) => (
+            <li key={`${i}-${item}`}>{item}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -150,6 +180,52 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [detailVersionId, setDetailVersionId] = useState<string>('');
+
+  const [signOffs, setSignOffs] = useState<ScopeSignOff[]>([]);
+  const [signOffsLoading, setSignOffsLoading] = useState(false);
+  const [signOffError, setSignOffError] = useState<string | null>(null);
+  const [signOffNotice, setSignOffNotice] = useState<string | null>(null);
+  const [signOffBusy, setSignOffBusy] = useState(false);
+  const [proposedChange, setProposedChange] = useState('');
+  const [reviewer, setReviewer] = useState('');
+  const [decision, setDecision] = useState<ScopeSignOff['decision']>('APPROVED');
+  const [signOffReason, setSignOffReason] = useState('');
+  const [sourceEvidence, setSourceEvidence] = useState('');
+  const [clientResponseId, setClientResponseId] = useState('');
+  const [affectedRequirements, setAffectedRequirements] = useState('');
+  const [affectedDeliverables, setAffectedDeliverables] = useState('');
+  const [signOffReloadKey, setSignOffReloadKey] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const signOffRequestId = useRef<string>('');
+  const compareSeq = useRef(0);
+
+  async function runCompare(a: string, b: string) {
+    if (!a || !b) {
+      setComparison(null);
+      return;
+    }
+    const seq = ++compareSeq.current;
+    setCompareLoading(true);
+    setCompareError(null);
+    try {
+      const result = await compareScopeVersions(sessionId, a, b);
+      if (seq === compareSeq.current) {
+        setComparison(result);
+      }
+    } catch (e) {
+      if (seq === compareSeq.current) {
+        setComparison(null);
+        setCompareError(e instanceof ApiError ? e.message : 'Could not compare the selected versions.');
+      }
+    } finally {
+      if (seq === compareSeq.current) {
+        setCompareLoading(false);
+      }
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -161,8 +237,11 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
         setData(insights);
         const versions = insights.versions;
         if (versions.length > 0) {
-          setVersionA(versions[0].id);
-          setVersionB(versions[versions.length - 1].id);
+          const firstId = versions[0].id;
+          const lastId = versions[versions.length - 1].id;
+          setVersionA(firstId);
+          setVersionB(lastId);
+          void runCompare(firstId, lastId);
         }
       })
       .catch((e) => {
@@ -179,35 +258,134 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
   }, [sessionId, reloadKey]);
 
   useEffect(() => {
-    if (!versionA || !versionB) {
-      setComparison(null);
+    const versionId = comparison?.to?.id;
+    if (!versionId) {
+      setSignOffs((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     let active = true;
-    setCompareLoading(true);
-    setCompareError(null);
-    compareScopeVersions(sessionId, versionA, versionB)
-      .then((result) => {
-        if (active) setComparison(result);
+    setSignOffsLoading(true);
+    setSignOffError(null);
+    getScopeVersionSignOffs(sessionId, versionId)
+      .then((list) => {
+        if (active) {
+          setSignOffs(Array.isArray(list) ? list : []);
+        }
       })
       .catch((e) => {
         if (active) {
-          setComparison(null);
-          setCompareError(
-            e instanceof ApiError ? e.message : 'Could not compare the selected versions.',
-          );
+          setSignOffs([]);
+          setSignOffError(e instanceof ApiError ? e.message : 'Could not load sign-off history.');
         }
       })
       .finally(() => {
-        if (active) setCompareLoading(false);
+        if (active) setSignOffsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [sessionId, versionA, versionB, data]);
+  }, [sessionId, comparison?.to?.id, signOffReloadKey]);
+
+  useEffect(() => {
+    if (!comparison?.impact) return;
+    setAffectedRequirements(
+      Array.from(
+        new Set(comparison.changes.map((change) => change.requirementId).filter((id): id is string => Boolean(id))),
+      ).join(', '),
+    );
+    setAffectedDeliverables(comparison.impact.affectedDeliverables.join('; '));
+  }, [comparison]);
+
+  async function submitSignOff(event: FormEvent) {
+    event.preventDefault();
+    if (signOffBusy || !comparison?.to?.id) return;
+    if (proposedChange.trim().length < 5) {
+      setSignOffError('Describe the proposed change (at least 5 characters).');
+      setSignOffNotice(null);
+      return;
+    }
+    if (reviewer.trim().length < 2) {
+      setSignOffError('Add the reviewer name (at least 2 characters).');
+      setSignOffNotice(null);
+      return;
+    }
+    if (signOffReason.trim().length < 3) {
+      setSignOffError('Add a reason of at least 3 characters for this decision.');
+      setSignOffNotice(null);
+      return;
+    }
+    if (!signOffRequestId.current) {
+      signOffRequestId.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `req-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+    setSignOffBusy(true);
+    setSignOffError(null);
+    setSignOffNotice(null);
+    try {
+      const saved = await createScopeVersionSignOff(sessionId, comparison.to.id, {
+        requestId: signOffRequestId.current,
+        previousVersionId: comparison.from?.id ?? null,
+        proposedChange: proposedChange.trim(),
+        reviewer: reviewer.trim(),
+        decision,
+        reason: signOffReason.trim(),
+        sourceEvidence: sourceEvidence.trim() || undefined,
+        clientResponseId: clientResponseId.trim() || undefined,
+        affectedRequirements: affectedRequirements
+          .split(',')
+          .map((v) => v.trim())
+          .filter((v) => v.length > 0),
+        affectedDeliverables: affectedDeliverables
+          .split(';')
+          .map((v) => v.trim())
+          .filter((v) => v.length > 0),
+      });
+      signOffRequestId.current = '';
+      setSignOffNotice(`Sign-off recorded: ${saved.decision} by ${saved.reviewer}.`);
+      setProposedChange('');
+      setSignOffReason('');
+      setSourceEvidence('');
+      setClientResponseId('');
+      setSignOffReloadKey((k) => k + 1);
+    } catch (e) {
+      setSignOffError(e instanceof ApiError ? e.message : 'Could not save the sign-off. Please try again.');
+    } finally {
+      setSignOffBusy(false);
+    }
+  }
+
+  async function downloadImpactReport() {
+    if (exporting || !versionA || !versionB) return;
+    setExporting(true);
+    setExportError(null);
+    setExportNotice(null);
+    try {
+      const markdown = await getImpactReportMarkdown(sessionId, versionA, versionB);
+      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `scopesignal-impact-report-${versionA}-to-${versionB}.md`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setExportNotice('Impact report downloaded.');
+    } catch (e) {
+      setExportError(e instanceof ApiError ? e.message : 'Could not export the impact report. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const selectedA = useMemo(() => data?.versions.find((v) => v.id === versionA) ?? null, [data, versionA]);
   const selectedB = useMemo(() => data?.versions.find((v) => v.id === versionB) ?? null, [data, versionB]);
+  const detailVersion = useMemo(
+    () => data?.versions.find((v) => v.id === detailVersionId) ?? null,
+    [data, detailVersionId],
+  );
   const diff = useMemo(
     () => (selectedA && selectedB ? diffVersions(selectedA, selectedB) : []),
     [selectedA, selectedB],
@@ -395,16 +573,78 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
             {versions.map((v) => (
               <li key={v.id} className={v.id === latestId ? 'version-current' : ''}>
                 <VersionMeta version={v} current={v.id === latestId} />
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  aria-pressed={detailVersionId === v.id}
+                  onClick={() => setDetailVersionId(v.id)}
+                >
+                  {detailVersionId === v.id ? 'Showing version detail' : 'View version detail'}
+                </button>
               </li>
             ))}
           </ol>
+        )}
+
+        {detailVersion && (
+          <article className="version-detail" aria-labelledby="version-detail-heading">
+            <div className="card-head">
+              <h3 id="version-detail-heading">
+                Version detail: {detailVersion.number ? `v${detailVersion.number}` : detailVersion.id}
+              </h3>
+              {detailVersion.snapshotHash && (
+                <span className="chip">
+                  SHA-256: {detailVersion.snapshotHash.slice(0, 12)}…
+                </span>
+              )}
+            </div>
+            <VersionMeta version={detailVersion} current={detailVersion.id === latestId} />
+            <div className="version-detail-grid">
+              <div>
+                <h4>Requirements in this snapshot ({detailVersion.items.length})</h4>
+                {detailVersion.items.length === 0 ? (
+                  <p className="empty-state">This snapshot has no requirements.</p>
+                ) : (
+                  <ul className="plain-list compact-list">
+                    {detailVersion.items.map((item) => (
+                      <li key={item.id}>
+                        <span className="req-id">{item.id}</span> {item.text}
+                        {item.status && <span className="chip">{item.status}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <h4>Open decisions ({detailVersion.unresolvedDecisions?.length ?? 0})</h4>
+                {detailVersion.unresolvedDecisions && detailVersion.unresolvedDecisions.length > 0 ? (
+                  <ul className="plain-list compact-list">
+                    {detailVersion.unresolvedDecisions.map((text, i) => (
+                      <li key={`${i}-${text}`}>{text}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="empty-state">No open decisions are listed in this snapshot.</p>
+                )}
+              </div>
+            </div>
+          </article>
         )}
         <div className="version-selects">
           <div className="field">
             <label htmlFor="version-a" className="field-label">
               Version A
             </label>
-            <select id="version-a" className="input" value={versionA} onChange={(e) => setVersionA(e.target.value)}>
+            <select
+              id="version-a"
+              className="input"
+              value={versionA}
+              onChange={(e) => {
+                const next = e.target.value;
+                setVersionA(next);
+                void runCompare(next, versionB);
+              }}
+            >
               {data.versions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.number ? `v${v.number} · ` : ''}
@@ -417,7 +657,16 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
             <label htmlFor="version-b" className="field-label">
               Version B
             </label>
-            <select id="version-b" className="input" value={versionB} onChange={(e) => setVersionB(e.target.value)}>
+            <select
+              id="version-b"
+              className="input"
+              value={versionB}
+              onChange={(e) => {
+                const next = e.target.value;
+                setVersionB(next);
+                void runCompare(versionA, next);
+              }}
+            >
               {data.versions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.number ? `v${v.number} · ` : ''}
@@ -434,6 +683,27 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
             <VersionMeta version={selectedB} current={selectedB.id === latestId} />
           </div>
         )}
+
+        <div className="form-actions impact-export">
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={downloadImpactReport}
+            disabled={exporting || !versionA || !versionB}
+          >
+            {exporting ? 'Preparing report…' : 'Download impact report (.md)'}
+          </button>
+          {exportNotice && (
+            <span role="status" aria-live="polite" className="field-help">
+              {exportNotice}
+            </span>
+          )}
+          {exportError && (
+            <span role="alert" className="alert alert-danger">
+              {exportError}
+            </span>
+          )}
+        </div>
 
         {compareLoading && (
           <p role="status" aria-live="polite" className="loading-note">
@@ -455,12 +725,83 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
                 <span className="chip">Added: {comparison.added}</span>
                 <span className="chip">Removed: {comparison.removed}</span>
                 <span className="chip">Modified: {comparison.modified}</span>
+                {comparison.fromHashValid === false || comparison.toHashValid === false ? (
+                  <span role="alert" className="chip chip-danger">
+                    Snapshot hash check failed
+                  </span>
+                ) : comparison.fromHashValid && comparison.toHashValid ? (
+                  <span className="chip chip-approved">Snapshot hashes verified</span>
+                ) : null}
               </div>
               <ul className="diff-list" aria-label="Scope version differences">
                 {comparison.changes.map((change, index) => (
                   <ChangeRow key={`${change.type}-${change.requirementId ?? index}-${index}`} change={change} />
                 ))}
               </ul>
+              {comparison.impact && (
+                <section className="impact-panel" aria-labelledby="impact-heading">
+                  <h3 id="impact-heading">Impact summary</h3>
+                  <p className="panel-hint">{comparison.impact.disclaimer}</p>
+                  <div className="impact-grid">
+                    <ImpactList
+                      title="Deliverables affected"
+                      items={comparison.impact.affectedDeliverables}
+                      empty="No deliverables are identified by this change from structured data."
+                    />
+                    <ImpactList
+                      title="Checklist changes"
+                      items={comparison.impact.checklistChanges}
+                      empty={comparison.impact.checklistNote}
+                    />
+                    <ImpactList
+                      title="Open decisions"
+                      items={comparison.impact.openDecisions}
+                      empty="No newly open decisions in this comparison."
+                    />
+                    <ImpactList
+                      title="Resolved decisions"
+                      items={comparison.impact.resolvedDecisions}
+                      empty="No decisions resolved in this comparison."
+                    />
+                    <ImpactList
+                      title="Deadline changes"
+                      items={comparison.impact.deadlineChanges}
+                      empty="No deadline change is identified from the structured requirements."
+                    />
+                    <ImpactList
+                      title="Brief sections affected"
+                      items={comparison.impact.briefSectionsAffected}
+                      empty="No brief section mapping is available for these changes."
+                    />
+                  </div>
+                  <div className="impact-notes">
+                    <p>
+                      <strong>Budget:</strong> {comparison.impact.budgetNote}{' '}
+                      {comparison.impact.budgetCalculable ? '' : 'Impact cannot yet be calculated.'}
+                    </p>
+                    <p>
+                      <strong>Dependencies:</strong> {comparison.impact.dependencyNote}
+                    </p>
+                    {comparison.impact.dependencyChanges.length > 0 && (
+                      <ul className="plain-list compact-list">
+                        {comparison.impact.dependencyChanges.map((item, i) => (
+                          <li key={`${i}-${item}`}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <p>
+                      <strong>Priority:</strong> {comparison.impact.priorityNote}
+                    </p>
+                    {comparison.impact.priorityChanges.length > 0 && (
+                      <ul className="plain-list compact-list">
+                        {comparison.impact.priorityChanges.map((item, i) => (
+                          <li key={`${i}-${item}`}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+              )}
             </>
           )
         ) : changedCount === 0 && !compareLoading ? (
@@ -485,6 +826,189 @@ export default function SessionInsightsTab({ sessionId }: SessionInsightsTabProp
                 </li>
               ))}
           </ul>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="signoff-heading">
+        <h2 id="signoff-heading">Version sign-off and approval history</h2>
+        <p className="panel-hint">
+          Record a review decision for the selected Version B. A sign-off is an audit record of a review
+          decision. It is not a legal acceptance or a signed contract.
+        </p>
+        {!comparison?.to ? (
+          <p className="empty-state">Select two versions to record a sign-off for Version B.</p>
+        ) : (
+          <>
+            <p className="related-note">
+              <strong>Target version:</strong>{' '}
+              {comparison.to.number ? `Version ${comparison.to.number}` : comparison.to.id}
+              {comparison.from ? ` · compared with ${comparison.from.number ? `Version ${comparison.from.number}` : comparison.from.id}` : ''}
+            </p>
+            {signOffNotice && (
+              <p role="status" aria-live="polite" className="alert alert-success">
+                {signOffNotice}
+              </p>
+            )}
+            {signOffError && (
+              <p role="alert" className="alert alert-danger">
+                {signOffError}
+              </p>
+            )}
+            <form className="signoff-form" onSubmit={submitSignOff}>
+              <div className="field">
+                <label htmlFor="signoff-proposed-change" className="field-label">
+                  Proposed change
+                </label>
+                <textarea
+                  id="signoff-proposed-change"
+                  className="input"
+                  rows={2}
+                  value={proposedChange}
+                  onChange={(e) => setProposedChange(e.target.value)}
+                  placeholder="Describe the scope change that this version records."
+                />
+              </div>
+              <div className="field-grid">
+                <div className="field">
+                  <label htmlFor="signoff-reviewer" className="field-label">
+                    Reviewer
+                  </label>
+                  <input
+                    id="signoff-reviewer"
+                    className="input"
+                    value={reviewer}
+                    onChange={(e) => setReviewer(e.target.value)}
+                    placeholder="Name of the reviewer"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="signoff-decision" className="field-label">
+                    Decision
+                  </label>
+                  <select
+                    id="signoff-decision"
+                    className="input"
+                    value={decision}
+                    onChange={(e) => setDecision(e.target.value as ScopeSignOff['decision'])}
+                  >
+                    <option value="APPROVED">Approved</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="CHANGES_REQUESTED">Changes requested</option>
+                  </select>
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="signoff-reason" className="field-label">
+                  Reason for decision
+                </label>
+                <textarea
+                  id="signoff-reason"
+                  className="input"
+                  rows={2}
+                  value={signOffReason}
+                  onChange={(e) => setSignOffReason(e.target.value)}
+                  placeholder="Explain why this version is approved, rejected or needs changes."
+                />
+              </div>
+              <div className="field-grid">
+                <div className="field">
+                  <label htmlFor="signoff-evidence" className="field-label">
+                    Source evidence (optional)
+                  </label>
+                  <input
+                    id="signoff-evidence"
+                    className="input"
+                    value={sourceEvidence}
+                    onChange={(e) => setSourceEvidence(e.target.value)}
+                    placeholder="For example: client email dated 27 Dec, q-4"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="signoff-response" className="field-label">
+                    Related client response ID (optional)
+                  </label>
+                  <input
+                    id="signoff-response"
+                    className="input"
+                    value={clientResponseId}
+                    onChange={(e) => setClientResponseId(e.target.value)}
+                    placeholder="For example: resp-1"
+                  />
+                </div>
+              </div>
+              <div className="field-grid">
+                <div className="field">
+                  <label htmlFor="signoff-requirements" className="field-label">
+                    Affected requirement IDs (comma separated)
+                  </label>
+                  <input
+                    id="signoff-requirements"
+                    className="input"
+                    value={affectedRequirements}
+                    onChange={(e) => setAffectedRequirements(e.target.value)}
+                    placeholder="req-3, req-4"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="signoff-deliverables" className="field-label">
+                    Affected deliverables (semicolon separated)
+                  </label>
+                  <input
+                    id="signoff-deliverables"
+                    className="input"
+                    value={affectedDeliverables}
+                    onChange={(e) => setAffectedDeliverables(e.target.value)}
+                    placeholder="Home page; Contact form"
+                  />
+                </div>
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={signOffBusy}>
+                {signOffBusy ? 'Recording sign-off…' : 'Record sign-off'}
+              </button>
+            </form>
+            <h3>Approval history</h3>
+            {signOffsLoading ? (
+              <p role="status" className="loading-note">
+                Loading sign-off history…
+              </p>
+            ) : signOffs.length === 0 ? (
+              <p className="empty-state">No sign-offs recorded for this version yet.</p>
+            ) : (
+              <ol className="signoff-history">
+                {signOffs.map((item) => (
+                  <li key={item.id}>
+                    <div className="change-head">
+                      <span
+                        className={`chip ${
+                          item.decision === 'APPROVED'
+                            ? 'chip-approved'
+                            : item.decision === 'REJECTED'
+                              ? 'chip-danger'
+                              : ''
+                        }`}
+                      >
+                        {item.decision.replaceAll('_', ' ')}
+                      </span>
+                      <strong>{item.reviewer}</strong>
+                      <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+                    </div>
+                    <p>{item.proposedChange}</p>
+                    <p className="change-explain">Reason: {item.reason}</p>
+                    <p className="change-meta">
+                      {item.sourceEvidence && <span>Evidence: {item.sourceEvidence}</span>}
+                      {item.clientResponseId && <span>Client response: {item.clientResponseId}</span>}
+                      {item.affectedRequirements.length > 0 && (
+                        <span>Requirements: {item.affectedRequirements.join(', ')}</span>
+                      )}
+                      {item.affectedDeliverables.length > 0 && (
+                        <span>Deliverables: {item.affectedDeliverables.join('; ')}</span>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
         )}
       </section>
     </div>

@@ -33,6 +33,7 @@ const ORIGIN_LABELS: Record<string, string> = {
   AI: 'AI draft',
   RULE: 'Rule draft',
   FOLLOW_UP: 'Follow-up draft',
+  AI_FOLLOW_UP: 'AI follow-up draft',
   CUSTOM: 'Custom',
 };
 
@@ -338,6 +339,15 @@ export default function ClarificationsTab({ session, onQuestionsChange }: Clarif
                   </p>
                 ) : (
                   <p className="related-note muted">General question: not tied to one requirement.</p>
+                )}
+                {q.parentQuestionId && (
+                  <p className="related-note">
+                    <strong>Follow-up lineage:</strong> parent {q.parentQuestionId}
+                    {q.lifecycleState ? ` · lifecycle ${q.lifecycleState.replaceAll('_', ' ').toLowerCase()}` : ''}
+                    {q.roundNumber && q.roundNumber > 0
+                      ? ` · sent in round ${q.roundNumber}`
+                      : ' · not sent to the client yet'}
+                  </p>
                 )}
 
                 <div className="field-grid">

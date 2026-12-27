@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class ResponseReconciliationAdvisor {
 
-    public static final String AI_ENGINE = "ai-reconciler-v1+rule-reconciler-v2";
+    public static final String AI_ENGINE = "ai-reconciler-v1+rule-reconciler-v3";
     private static final Logger log = LoggerFactory.getLogger(ResponseReconciliationAdvisor.class);
     private static final int MAX_FOLLOW_UP = 500;
 

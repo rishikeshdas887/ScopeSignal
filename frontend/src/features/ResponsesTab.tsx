@@ -27,6 +27,16 @@ const STATE_ORDER: ResponseAnswerState[] = [
   'UNANSWERED',
 ];
 
+const DECISION_LABEL: Record<string, string> = {
+  DRAFT: 'Draft review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  CLARIFICATION_REQUESTED: 'Clarification requested',
+  SETTLED: 'Settled',
+};
+
+type ReviewAction = 'APPROVE' | 'REJECT' | 'REQUEST_CLARIFICATION' | 'SETTLE';
+
 interface AnswerCardProps {
   sessionId: string;
   responseId: string;
@@ -40,6 +50,7 @@ function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCa
   const [answerText, setAnswerText] = useState(answer.answerText);
   const [interpretation, setInterpretation] = useState(answer.interpretation);
   const [applyToScope, setApplyToScope] = useState(Boolean(answer.appliedRequirementId));
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,6 +125,69 @@ function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCa
     }
   }
 
+  async function runAction(action: ReviewAction) {
+    if (busy) {
+      return;
+    }
+    const cleanInterpretation = interpretation.trim();
+    const cleanAnswer = answerText.trim();
+    const cleanReason = reason.trim();
+    if (cleanInterpretation.length < 3) {
+      setError('Add a short interpretation of the answer (at least 3 characters).');
+      setNotice(null);
+      return;
+    }
+    if (state !== 'UNANSWERED' && cleanAnswer.length === 0) {
+      setError("Add the client's answer text, copied from the client response.");
+      setNotice(null);
+      return;
+    }
+    if (action === 'REJECT' || action === 'REQUEST_CLARIFICATION' || action === 'SETTLE') {
+      if (cleanReason.length < 3) {
+        setError('Add a reason of at least 3 characters for this decision.');
+        setNotice(null);
+        return;
+      }
+    }
+    const apply = action === 'REJECT' || action === 'REQUEST_CLARIFICATION' ? false : applyToScope;
+    if (state === 'UNANSWERED' && apply) {
+      setError('An unanswered question cannot be added to the scope brief.');
+      setNotice(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const review: AnswerReview = {
+        state,
+        answerText: state === 'UNANSWERED' ? '' : cleanAnswer,
+        interpretation: cleanInterpretation,
+        applyToScope: apply,
+        action,
+        reason: cleanReason.length > 0 ? cleanReason : undefined,
+      };
+      const updated = await updateResponseAnswer(sessionId, responseId, answer.id, review);
+      onSaved(updated);
+      setReason('');
+      setNotice(
+        action === 'REJECT'
+          ? 'Answer rejected. It was not added to the scope.'
+          : action === 'REQUEST_CLARIFICATION'
+            ? 'Clarification requested. A draft follow-up question is ready in Clarifications.'
+            : action === 'SETTLE'
+              ? 'Answer marked settled with a recorded reason.'
+              : apply
+                ? 'Answer approved and added to the scope brief.'
+                : 'Answer approved.',
+      );
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not save the review decision. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <article className="answer-card" aria-labelledby={`${answer.id}-question`}>
       <div className="answer-head">
@@ -131,6 +205,7 @@ function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCa
         {answer.appliedRequirementId && (
           <span className="chip chip-approved">✓ In scope brief ({answer.appliedRequirementId})</span>
         )}
+        <span className="chip">{DECISION_LABEL[answer.decisionState ?? 'DRAFT'] ?? 'Draft review'}</span>
         <span className="req-id">{answer.questionId}</span>
       </div>
 
@@ -138,6 +213,9 @@ function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCa
         {answer.questionText}
       </p>
       {answer.note && <p className="answer-note">{answer.note}</p>}
+      {answer.decisionReason && (
+        <p className="answer-note">Decision reason: {answer.decisionReason}</p>
+      )}
 
       <div className="field-grid">
         <div className="field">
@@ -213,6 +291,29 @@ function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCa
         />
       </div>
 
+      <div className="field">
+        <label htmlFor={`${answer.id}-reason`} className="field-label">
+          Decision reason
+        </label>
+        <textarea
+          id={`${answer.id}-reason`}
+          className="input"
+          rows={2}
+          maxLength={500}
+          value={reason}
+          placeholder="Required to reject, request clarification or mark settled."
+          onChange={(e) => {
+            setReason(e.target.value);
+            setNotice(null);
+            setError(null);
+          }}
+        />
+        <p className="field-help">
+          The reason is stored in the decision history. Reject and clarification actions do not add the answer
+          to the scope.
+        </p>
+      </div>
+
       {error && (
         <p role="alert" className="alert alert-danger">
           {error}
@@ -227,13 +328,45 @@ function AnswerCard({ sessionId, responseId, answer, engine, onSaved }: AnswerCa
 
       {state !== 'FULLY_ANSWERED' && (
         <p className="field-help">
-          Saving this answer creates a draft follow-up question in Clarifications. You decide whether to
-          approve it before the client sees it.
+          Saving this answer creates a draft follow-up question in Clarifications. Approving an unsettled
+          answer also creates the draft. You decide whether to approve it before the client sees it.
         </p>
       )}
       <div className="answer-actions">
-        <button type="button" className="btn btn-small btn-primary" onClick={save} disabled={busy || !dirty}>
+        <button type="button" className="btn btn-small" onClick={save} disabled={busy || !dirty}>
           {busy ? 'Saving…' : 'Save answer review'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-small btn-primary"
+          onClick={() => runAction('APPROVE')}
+          disabled={busy}
+        >
+          Approve answer
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => runAction('REJECT')}
+          disabled={busy}
+        >
+          Reject
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => runAction('REQUEST_CLARIFICATION')}
+          disabled={busy}
+        >
+          Request clarification
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => runAction('SETTLE')}
+          disabled={busy}
+        >
+          Mark settled
         </button>
       </div>
     </article>

@@ -3,11 +3,13 @@ import type {
   BriefUpdate,
   ClarificationQuestion,
   ClientAnswerInput,
+  ClientDraftView,
   ClientPortalView,
   ClientResponse,
   CreateAnalysisResponse,
   CreatedInvitation,
   FeedbackInput,
+  InvitationHistoryEvent,
   InvitationView,
   Requirement,
   RequirementReviewDecision,
@@ -15,6 +17,8 @@ import type {
   ResponseAnswerInput,
   SatisfactionSummary,
   ScopeBrief,
+  ScopeSignOff,
+  ScopeSignOffInput,
   ScopeVersionComparison,
   SessionInsights,
   SessionView,
@@ -388,22 +392,60 @@ export function requestFeedback(sessionId: string, invitationId: string): Promis
   );
 }
 
+export function publishInvitationRound(
+  sessionId: string,
+  invitationId: string,
+  questionIds?: string[],
+): Promise<InvitationView> {
+  return request<InvitationView>(
+    `/api/analyses/${encodeURIComponent(sessionId)}/invitations/${encodeURIComponent(invitationId)}/rounds`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(questionIds && questionIds.length > 0 ? { questionIds } : {}),
+    },
+  );
+}
+
+export function getInvitationHistory(
+  sessionId: string,
+  invitationId: string,
+): Promise<InvitationHistoryEvent[]> {
+  return request<InvitationHistoryEvent[]>(
+    `/api/analyses/${encodeURIComponent(sessionId)}/invitations/${encodeURIComponent(invitationId)}/history`,
+  );
+}
+
 /* Public client portal (invitation token only, no session token). */
 
 export function getClientPortal(token: string): Promise<ClientPortalView> {
   return request<ClientPortalView>(`/api/client/${encodeURIComponent(token)}`);
 }
 
+export function saveClientDraft(
+  token: string,
+  draft: { roundNumber: number; answers: ClientAnswerInput[]; draftVersion: number },
+  keepalive = false,
+): Promise<ClientDraftView> {
+  return request<ClientDraftView>(`/api/client/${encodeURIComponent(token)}/draft`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(draft),
+    keepalive,
+  });
+}
+
 export function submitClientAnswers(
   token: string,
   answers: ClientAnswerInput[],
-): Promise<{ status: string; message: string; submittedAt?: string }> {
-  return request<{ status: string; message: string; submittedAt?: string }>(
+  roundNumber?: number,
+): Promise<{ status: string; message: string; submittedAt?: string; roundNumber?: string }> {
+  return request<{ status: string; message: string; submittedAt?: string; roundNumber?: string }>(
     `/api/client/${encodeURIComponent(token)}/responses`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers }),
+      body: JSON.stringify(roundNumber === undefined ? { answers } : { answers, roundNumber }),
     },
   );
 }
@@ -436,6 +478,36 @@ export function compareScopeVersions(
   const params = new URLSearchParams({ from, to });
   return request<ScopeVersionComparison>(
     `/api/analyses/${encodeURIComponent(sessionId)}/versions/compare?${params.toString()}`,
+  );
+}
+
+export function getScopeVersionSignOffs(sessionId: string, versionId: string): Promise<ScopeSignOff[]> {
+  return request<ScopeSignOff[]>(
+    `/api/analyses/${encodeURIComponent(sessionId)}/versions/${encodeURIComponent(versionId)}/signoffs`,
+  );
+}
+
+export function createScopeVersionSignOff(
+  sessionId: string,
+  versionId: string,
+  signOff: ScopeSignOffInput,
+): Promise<ScopeSignOff> {
+  return request<ScopeSignOff>(
+    `/api/analyses/${encodeURIComponent(sessionId)}/versions/${encodeURIComponent(versionId)}/signoffs`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(signOff),
+    },
+  );
+}
+
+export function getImpactReportMarkdown(sessionId: string, from: string, to: string): Promise<string> {
+  const params = new URLSearchParams();
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  return requestText(
+    `/api/analyses/${encodeURIComponent(sessionId)}/versions/impact-report?${params.toString()}`,
   );
 }
 

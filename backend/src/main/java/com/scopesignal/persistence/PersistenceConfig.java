@@ -158,7 +158,8 @@ public class PersistenceConfig {
         }
     }
 
-    private static final List<String> MIGRATIONS = List.of("V1__init.sql", "V2__session_version.sql");
+    private static final List<String> MIGRATIONS =
+            List.of("V1__init.sql", "V2__session_version.sql", "V3__round3_portal_and_signoff.sql");
 
     private static void applyMigrations(JdbcTemplate jdbc) {
         jdbc.execute("""

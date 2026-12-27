@@ -2,5 +2,10 @@ package com.scopesignal.web.dto;
 
 import java.util.List;
 
-public record ClientSubmissionRequest(List<ClientAnswerInput> answers) {
+/** Answers for one invitation round. roundNumber is optional for older clients. */
+public record ClientSubmissionRequest(List<ClientAnswerInput> answers, Integer roundNumber) {
+
+    public ClientSubmissionRequest(List<ClientAnswerInput> answers) {
+        this(answers, null);
+    }
 }

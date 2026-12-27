@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ApiError,
   createInvitation,
+  getInvitationHistory,
   listInvitations,
+  publishInvitationRound,
   requestFeedback,
   revokeInvitation,
 } from '../api/client';
-import type { InvitationStatus, InvitationView, SessionView } from '../api/types';
+import type { InvitationHistoryEvent, InvitationStatus, InvitationView, SessionView } from '../api/types';
 
 const STATUS_LABEL: Record<InvitationStatus, string> = {
   ACTIVE: 'Active',
@@ -29,6 +31,9 @@ export default function ShareTab({ session }: ShareTabProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const [history, setHistory] = useState<InvitationHistoryEvent[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const approvedQuestions = useMemo(
     () =>
@@ -123,6 +128,46 @@ export default function ShareTab({ session }: ShareTabProps) {
     }
   }
 
+  async function sendNextRound(invitationId: string) {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await publishInvitationRound(session.sessionId, invitationId);
+      setInvitations(await listInvitations(session.sessionId));
+      setNotice(
+        `Round ${updated.currentRound ?? ''} published. The same invitation link now shows the approved follow-up questions.`,
+      );
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not publish the next round. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleHistory(invitationId: string) {
+    if (historyId === invitationId) {
+      setHistoryId(null);
+      setHistory([]);
+      return;
+    }
+    setHistoryId(invitationId);
+    setHistory([]);
+    setHistoryLoading(true);
+    setError(null);
+    try {
+      setHistory(await getInvitationHistory(session.sessionId, invitationId));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not load the invitation history.');
+      setHistoryId(null);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
   async function copyLink() {
     if (!link) {
       return;
@@ -197,8 +242,8 @@ export default function ShareTab({ session }: ShareTabProps) {
               </button>
             </div>
             <p className="field-help">
-              Anyone with this link can read the approved questions and send one response. Share it only with
-              your client.
+              Anyone with this link can read the approved questions and answer each published round. Share it
+              only with your client.
             </p>
           </div>
         )}
@@ -239,6 +284,7 @@ export default function ShareTab({ session }: ShareTabProps) {
                 <tr>
                   <th scope="col">Created</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Round</th>
                   <th scope="col">Expires</th>
                   <th scope="col">Client response</th>
                   <th scope="col">Feedback</th>
@@ -258,8 +304,14 @@ export default function ShareTab({ session }: ShareTabProps) {
                           {STATUS_LABEL[inv.status]}
                         </span>
                       </td>
+                      <td>
+                        Round {inv.currentRound ?? 1} of {Math.max(inv.totalRounds ?? 1, inv.currentRound ?? 1)}
+                        {inv.openRound ? ' · open' : ''}
+                      </td>
                       <td>{new Date(inv.expiresAt).toLocaleDateString()}</td>
-                      <td>{inv.respondedAt ? 'Received' : 'Waiting'}</td>
+                      <td>
+                        {inv.respondedAt ? 'Received' : inv.draftSaved ? 'Draft saved' : 'Waiting'}
+                      </td>
                       <td>
                         {inv.feedbackSubmitted
                           ? 'Received'
@@ -269,6 +321,16 @@ export default function ShareTab({ session }: ShareTabProps) {
                       </td>
                       <td>
                         <div className="row-actions">
+                          {!inv.openRound && inv.respondedAt && inv.status !== 'REVOKED' && inv.status !== 'EXPIRED' && (
+                            <button
+                              type="button"
+                              className="btn btn-small btn-primary"
+                              onClick={() => sendNextRound(inv.id)}
+                              disabled={busy}
+                            >
+                              Publish follow-up round
+                            </button>
+                          )}
                           {canRequest && (
                             <button
                               type="button"
@@ -289,6 +351,14 @@ export default function ShareTab({ session }: ShareTabProps) {
                               Revoke
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn-small"
+                            aria-expanded={historyId === inv.id}
+                            onClick={() => toggleHistory(inv.id)}
+                          >
+                            {historyId === inv.id ? 'Hide history' : 'History'}
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -296,6 +366,29 @@ export default function ShareTab({ session }: ShareTabProps) {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {historyId && (
+          <div className="invite-history" aria-live="polite">
+            <h3>Invitation history</h3>
+            {historyLoading ? (
+              <p role="status" className="loading-note">
+                Loading invitation history…
+              </p>
+            ) : history.length === 0 ? (
+              <p className="empty-state">No history events are recorded for this invitation yet.</p>
+            ) : (
+              <ol className="history-list">
+                {history.map((event) => (
+                  <li key={event.id}>
+                    <strong>{event.type.replaceAll('_', ' ')}</strong>
+                    {event.roundNumber ? ` · round ${event.roundNumber}` : ''} · {event.actor} ·{' '}
+                    {new Date(event.createdAt).toLocaleString()}
+                    <span>{event.detail}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         )}
       </section>

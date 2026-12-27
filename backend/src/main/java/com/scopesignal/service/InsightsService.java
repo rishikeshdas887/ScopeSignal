@@ -18,6 +18,7 @@ import com.scopesignal.model.ClientResponse;
 import com.scopesignal.model.Feedback;
 import com.scopesignal.model.Invitation;
 import com.scopesignal.model.Requirement;
+import com.scopesignal.model.RequirementCategory;
 import com.scopesignal.model.ResponseAnswer;
 import com.scopesignal.model.ResponseAnswerState;
 import com.scopesignal.model.ScopeChange;
@@ -26,6 +27,7 @@ import com.scopesignal.model.ScopeVersion;
 import com.scopesignal.model.ScopeVersionItem;
 import com.scopesignal.model.SessionState;
 import com.scopesignal.web.dto.ReviewSummary;
+import com.scopesignal.web.dto.ScopeImpact;
 import com.scopesignal.web.dto.ScopeVersionComparison;
 import com.scopesignal.web.dto.SatisfactionSummary;
 import com.scopesignal.web.dto.SessionInsights;
@@ -225,7 +227,148 @@ public class InsightsService {
                 default -> { }
             }
         }
-        return new ScopeVersionComparison(from, to, changes, added, removed, modified);
+        ScopeImpact impact = impact(from, to, changes);
+        return new ScopeVersionComparison(from, to, changes, added, removed, modified, impact,
+                from.hashValid(), to.hashValid());
+    }
+
+    /** Computes structured impact only from stored snapshot data. Unknown fields are stated, not guessed. */
+    static ScopeImpact impact(ScopeVersion from, ScopeVersion to, List<ScopeChange> changes) {
+        Map<String, ScopeVersionItem> before = new LinkedHashMap<>();
+        for (ScopeVersionItem item : from.items()) {
+            before.put(item.id(), item);
+        }
+        Map<String, ScopeVersionItem> after = new LinkedHashMap<>();
+        for (ScopeVersionItem item : to.items()) {
+            after.put(item.id(), item);
+        }
+        LinkedHashMap<String, String> deliverables = new LinkedHashMap<>();
+        List<String> checklist = new ArrayList<>();
+        List<String> deadlines = new ArrayList<>();
+        java.util.LinkedHashSet<String> sections = new java.util.LinkedHashSet<>();
+        List<String> resolved = new ArrayList<>();
+        for (ScopeChange change : changes) {
+            if (ScopeChange.RESOLVED_DECISION.equals(change.type())) {
+                if (change.before() != null) {
+                    resolved.add(change.before());
+                }
+                sections.add("Unresolved decisions");
+                continue;
+            }
+            if (ScopeChange.UNRESOLVED_DECISION.equals(change.type())) {
+                sections.add("Unresolved decisions");
+                continue;
+            }
+            if (ScopeChange.BRIEF_EDITED.equals(change.type())) {
+                sections.add(briefSection(change.after()));
+                continue;
+            }
+            String id = change.requirementId();
+            if (id == null) {
+                continue;
+            }
+            ScopeVersionItem oldItem = before.get(id);
+            ScopeVersionItem newItem = after.get(id);
+            ScopeVersionItem item = newItem != null ? newItem : oldItem;
+            if (item == null) {
+                continue;
+            }
+            String category = newItem != null && newItem.category() != null
+                    ? newItem.category() : oldItem == null ? null : oldItem.category();
+            String text = newItem != null ? newItem.text() : oldItem.text();
+            String oldText = oldItem == null ? null : oldItem.text();
+            if (isDeliverable(category)) {
+                if (text != null && !text.isBlank()) {
+                    deliverables.putIfAbsent(text, text);
+                }
+                sections.add("Deliverables");
+                boolean wasChecklist = isChecklist(oldItem);
+                boolean isChecklist = isChecklist(newItem);
+                if (oldItem == null && isChecklist) {
+                    checklist.add("Added: " + newItem.text());
+                } else if (newItem == null && wasChecklist) {
+                    checklist.add("Removed: " + oldItem.text());
+                } else if (wasChecklist || isChecklist) {
+                    if (!Objects.equals(oldText, text)) {
+                        checklist.add("Updated: " + (oldText == null ? "" : oldText) + " -> "
+                                + (text == null ? "" : text));
+                    }
+                }
+            }
+            if (RequirementCategory.FEATURE.name().equals(category)) {
+                sections.add("Features");
+            } else if (RequirementCategory.CONSTRAINT.name().equals(category)) {
+                sections.add("Constraints");
+            } else if (RequirementCategory.DATE_MILESTONE.name().equals(category)
+                    || ScopeChange.DEADLINE_UPDATED.equals(change.type())) {
+                sections.add("Dates and milestones");
+                if (oldItem == null) {
+                    deadlines.add("Added: " + text);
+                } else if (newItem == null) {
+                    deadlines.add("Removed: " + oldText);
+                } else if (!Objects.equals(oldText, text)) {
+                    deadlines.add(oldText + " -> " + text);
+                }
+            } else if (RequirementCategory.RESPONSIBILITY.name().equals(category)) {
+                String lower = text == null ? "" : text.toLowerCase(java.util.Locale.ROOT);
+                sections.add(lower.contains("client") || lower.contains("customer")
+                        ? "Client responsibilities" : "Developer responsibilities");
+            } else if (RequirementCategory.ACCEPTANCE_CRITERIA.name().equals(category)) {
+                sections.add("Acceptance criteria");
+            } else if (RequirementCategory.OBJECTIVE.name().equals(category)) {
+                sections.add("Objective");
+            }
+        }
+        List<String> open = new ArrayList<>(to.unresolvedDecisions());
+        if (!open.isEmpty() || changes.stream().anyMatch(c -> ScopeChange.UNRESOLVED_DECISION.equals(c.type()))) {
+            sections.add("Unresolved decisions");
+        }
+        return new ScopeImpact(
+                List.copyOf(deliverables.values()), checklist, deadlines, List.copyOf(sections),
+                resolved, open, List.of(), List.of(),
+                false,
+                "Budget impact cannot be calculated: ScopeSignal does not store structured budget data. "
+                        + "No budget change is inferred from text.",
+                "Checklist changes use the same confirmed deliverable, page and content items as the brief checklist.",
+                "Dependency impact cannot be calculated: ScopeSignal does not store structured dependency data yet.",
+                "Priority impact is not supported: requirements do not store a priority field.",
+                "This is a scope decision record, not a legal contract or a signed acceptance.");
+    }
+
+    private static boolean isDeliverable(String category) {
+        return RequirementCategory.DELIVERABLE.name().equals(category)
+                || RequirementCategory.PAGE_COMPONENT.name().equals(category)
+                || RequirementCategory.CONTENT_ASSET.name().equals(category)
+                || RequirementCategory.FEATURE.name().equals(category);
+    }
+
+    private static boolean isChecklist(ScopeVersionItem item) {
+        if (item == null || item.category() == null || !"CONFIRMED".equals(item.status())) {
+            return false;
+        }
+        return RequirementCategory.DELIVERABLE.name().equals(item.category())
+                || RequirementCategory.PAGE_COMPONENT.name().equals(item.category())
+                || RequirementCategory.CONTENT_ASSET.name().equals(item.category());
+    }
+
+    private static String briefSection(String field) {
+        if (field == null) {
+            return "Brief";
+        }
+        return switch (field) {
+            case "projectTitle" -> "Project title";
+            case "objective" -> "Objective";
+            case "deliverables" -> "Deliverables";
+            case "features" -> "Features";
+            case "constraints" -> "Constraints";
+            case "datesAndMilestones" -> "Dates and milestones";
+            case "clientResponsibilities" -> "Client responsibilities";
+            case "developerResponsibilities" -> "Developer responsibilities";
+            case "acceptanceCriteria" -> "Acceptance criteria";
+            case "unresolvedDecisions" -> "Unresolved decisions";
+            case "toBeConfirmed" -> "To be confirmed";
+            default -> field;
+        };
     }
 
     /**

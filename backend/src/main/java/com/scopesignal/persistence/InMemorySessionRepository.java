@@ -12,6 +12,10 @@ import java.util.regex.Pattern;
 
 import com.scopesignal.model.Feedback;
 import com.scopesignal.model.Invitation;
+import com.scopesignal.model.InvitationAuditEvent;
+import com.scopesignal.model.InvitationDraft;
+import com.scopesignal.model.InvitationRound;
+import com.scopesignal.model.ScopeSignOff;
 import com.scopesignal.model.SessionState;
 
 /**
@@ -29,6 +33,10 @@ public class InMemorySessionRepository implements SessionRepository {
     private final Map<String, SessionState> sessions = new LinkedHashMap<>();
     private final Map<String, Invitation> invitations = new LinkedHashMap<>();
     private final Map<String, Feedback> feedback = new LinkedHashMap<>();
+    private final Map<String, InvitationDraft> drafts = new LinkedHashMap<>();
+    private final Map<String, InvitationRound> rounds = new LinkedHashMap<>();
+    private final Map<String, InvitationAuditEvent> audit = new LinkedHashMap<>();
+    private final Map<String, ScopeSignOff> signOffs = new LinkedHashMap<>();
 
     @Override
     public synchronized Optional<SessionState> findSession(String id) {
@@ -100,6 +108,160 @@ public class InMemorySessionRepository implements SessionRepository {
     }
 
     @Override
+    public synchronized Optional<InvitationDraft> findDraft(String invitationId) {
+        return Optional.ofNullable(drafts.get(invitationId));
+    }
+
+    @Override
+    public synchronized InvitationDraft saveDraft(InvitationDraft draft, long expectedVersion,
+                                                  InvitationAuditEvent event) {
+        InvitationDraft existing = drafts.get(draft.invitationId());
+        long nextVersion;
+        if (expectedVersion <= 0) {
+            if (existing != null) {
+                throw new OptimisticLockException("Draft was updated by another writer.");
+            }
+            nextVersion = 1;
+        } else {
+            if (existing == null || existing.version() != expectedVersion) {
+                throw new OptimisticLockException("Draft was updated by another writer.");
+            }
+            nextVersion = existing.version() + 1;
+        }
+        InvitationDraft saved = new InvitationDraft(draft.invitationId(), draft.roundNumber(),
+                draft.answers(), nextVersion, draft.updatedAt());
+        drafts.put(saved.invitationId(), saved);
+        addAuditEvent(event);
+        return saved;
+    }
+
+    @Override
+    public synchronized void deleteDraft(String invitationId) {
+        drafts.remove(invitationId);
+    }
+
+    @Override
+    public synchronized List<InvitationRound> findRounds(String invitationId) {
+        List<InvitationRound> out = new ArrayList<>();
+        for (InvitationRound round : rounds.values()) {
+            if (round.invitationId().equals(invitationId)) {
+                out.add(round);
+            }
+        }
+        out.sort(Comparator.comparingInt(InvitationRound::roundNumber));
+        return List.copyOf(out);
+    }
+
+    @Override
+    public synchronized Optional<InvitationRound> findRound(String invitationId, int roundNumber) {
+        return rounds.values().stream()
+                .filter(r -> r.invitationId().equals(invitationId) && r.roundNumber() == roundNumber)
+                .findFirst();
+    }
+
+    @Override
+    public synchronized void saveRound(InvitationRound round) {
+        ensureRoundKeyFree(round, null);
+        rounds.put(round.id(), round);
+    }
+
+    @Override
+    public synchronized void saveInvitationWithRound(Invitation invitation, InvitationRound round,
+                                                     InvitationAuditEvent event) {
+        ensureRoundKeyFree(round, null);
+        invitations.put(invitation.id(), invitation);
+        rounds.put(round.id(), round);
+        addAuditEvent(event);
+    }
+
+    @Override
+    public synchronized void publishRound(SessionState session, Invitation invitation, InvitationRound round,
+                                          InvitationAuditEvent event) {
+        saveSession(session);
+        ensureRoundKeyFree(round, round.id());
+        invitations.put(invitation.id(), invitation);
+        rounds.put(round.id(), round);
+        addAuditEvent(event);
+    }
+
+    @Override
+    public synchronized void saveSubmission(SessionState session, Invitation invitation, InvitationRound round,
+                                            InvitationAuditEvent event) {
+        saveSession(session);
+        InvitationRound existing = rounds.get(round.id());
+        if (existing != null && !InvitationRound.OPEN.equals(existing.status())) {
+            throw new OptimisticLockException("This round was already submitted.");
+        }
+        ensureRoundKeyFree(round, round.id());
+        invitations.put(invitation.id(), invitation);
+        rounds.put(round.id(), round);
+        drafts.remove(invitation.id());
+        addAuditEvent(event);
+    }
+
+    @Override
+    public synchronized void revokeInvitation(Invitation invitation, InvitationAuditEvent event) {
+        invitations.put(invitation.id(), invitation);
+        drafts.remove(invitation.id());
+        addAuditEvent(event);
+    }
+
+    @Override
+    public synchronized void addAuditEvent(InvitationAuditEvent event) {
+        if (event != null) {
+            audit.putIfAbsent(event.id(), event);
+        }
+    }
+
+    @Override
+    public synchronized List<InvitationAuditEvent> findAuditEvents(String invitationId) {
+        List<InvitationAuditEvent> out = new ArrayList<>();
+        for (InvitationAuditEvent event : audit.values()) {
+            if (event.invitationId().equals(invitationId)) {
+                out.add(event);
+            }
+        }
+        out.sort(Comparator.comparing(InvitationAuditEvent::createdAt));
+        return List.copyOf(out);
+    }
+
+    @Override
+    public synchronized boolean hasAuditEvent(String invitationId, String type) {
+        return audit.values().stream()
+                .anyMatch(e -> e.invitationId().equals(invitationId) && e.type().equals(type));
+    }
+
+    @Override
+    public synchronized List<ScopeSignOff> findSignOffs(String sessionId, String versionId) {
+        List<ScopeSignOff> out = new ArrayList<>();
+        for (ScopeSignOff signOff : signOffs.values()) {
+            if (signOff.sessionId().equals(sessionId)
+                    && (versionId == null || versionId.equals(signOff.versionId()))) {
+                out.add(signOff);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    @Override
+    public synchronized Optional<ScopeSignOff> findSignOffById(String id) {
+        return Optional.ofNullable(signOffs.get(id));
+    }
+
+    @Override
+    public synchronized ScopeSignOff addSignOff(String sessionId, ScopeSignOff signOff) {
+        ScopeSignOff existing = signOffs.get(signOff.id());
+        if (existing != null) {
+            if (!existing.sessionId().equals(sessionId)) {
+                throw new OptimisticLockException("Sign-off id belongs to another session.");
+            }
+            return existing;
+        }
+        signOffs.put(signOff.id(), signOff);
+        return signOff;
+    }
+
+    @Override
     public synchronized boolean saveFeedbackAndCompleteInvitation(Invitation invitation, Feedback fb) {
         if (feedback.containsKey(fb.invitationId())) {
             return false;
@@ -132,6 +294,16 @@ public class InMemorySessionRepository implements SessionRepository {
     @Override
     public String mode() {
         return "memory";
+    }
+
+    private void ensureRoundKeyFree(InvitationRound round, String allowedExistingId) {
+        for (InvitationRound existing : rounds.values()) {
+            if (existing.invitationId().equals(round.invitationId())
+                    && existing.roundNumber() == round.roundNumber()
+                    && !existing.id().equals(allowedExistingId)) {
+                throw new OptimisticLockException("This round already exists.");
+            }
+        }
     }
 
     private void evictExpired() {

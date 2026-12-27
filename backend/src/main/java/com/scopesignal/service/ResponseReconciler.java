@@ -37,7 +37,7 @@ import com.scopesignal.web.dto.ResponseAnswerInput;
 @Component
 public class ResponseReconciler {
 
-    public static final String ENGINE = "rule-reconciler-v2";
+    public static final String ENGINE = "rule-reconciler-v3";
     static final int MAX_ANSWER = 2000;
     static final int MAX_INTERPRETATION = 500;
     static final int MIN_FREE_TEXT = 15;
@@ -101,6 +101,16 @@ public class ResponseReconciler {
     public List<ResponseAnswer> reconcile(String rawText, List<ClarificationQuestion> approvedQuestions,
                                           List<Requirement> requirements, int round,
                                           List<ResponseAnswerInput> explicitAnswers) {
+        return reconcile(rawText, approvedQuestions, requirements, round, explicitAnswers, List.of());
+    }
+
+    /**
+     * Reconciles with previous client answers so changed decisions across rounds are detected.
+     */
+    public List<ResponseAnswer> reconcile(String rawText, List<ClarificationQuestion> approvedQuestions,
+                                          List<Requirement> requirements, int round,
+                                          List<ResponseAnswerInput> explicitAnswers,
+                                          List<ResponseAnswer> previousAnswers) {
         String raw = rawText == null ? "" : rawText;
         List<String> segments = explicitAnswers != null && !explicitAnswers.isEmpty()
                 ? explicitSegments(raw, approvedQuestions, explicitAnswers)
@@ -110,7 +120,8 @@ public class ResponseReconciler {
         for (ClarificationQuestion q : approvedQuestions) {
             n++;
             String segment = n - 1 < segments.size() ? segments.get(n - 1) : "";
-            answers.add(evaluate("a-" + round + "-" + n, q, segment, raw, requirements));
+            answers.add(evaluate("a-" + round + "-" + n, q, segment, raw, requirements,
+                    previousAnswers == null ? List.of() : previousAnswers));
         }
         return List.copyOf(answers);
     }
@@ -118,7 +129,7 @@ public class ResponseReconciler {
     /** Reconciliation from the numbered list only (no explicit mapping). */
     public List<ResponseAnswer> reconcile(String rawText, List<ClarificationQuestion> approvedQuestions,
                                           List<Requirement> requirements, int round) {
-        return reconcile(rawText, approvedQuestions, requirements, round, null);
+        return reconcile(rawText, approvedQuestions, requirements, round, null, List.of());
     }
 
     /** Maps explicit answers by stable question id. Text must exist in the raw response. */
@@ -226,7 +237,8 @@ public class ResponseReconciler {
     }
 
     private ResponseAnswer evaluate(String answerId, ClarificationQuestion q, String segment,
-                                    String rawText, List<Requirement> requirements) {
+                                    String rawText, List<Requirement> requirements,
+                                    List<ResponseAnswer> previousAnswers) {
         String trimmed = segment == null ? "" : segment.strip();
         boolean hasAnswer = !trimmed.isEmpty() && !NOT_AN_ANSWER.matcher(trimmed).matches();
 
@@ -247,12 +259,20 @@ public class ResponseReconciler {
             state = ResponseAnswerState.PARTIALLY_ANSWERED;
             note = "The client has not decided yet. Keep this item open.";
         } else {
-            Requirement conflict = findConflict(q, answerText, requirements);
+            String requirementConflict = ResponseConflictAnalyzer.requirementConflict(q, answerText, requirements);
+            String previousConflict = requirementConflict == null
+                    ? ResponseConflictAnalyzer.previousConflict(q, answerText, previousAnswers) : null;
             List<String> matchedOptions = matchOptions(q, answerText);
             List<String> vague = VagueWords.findTerms(answerText);
-            if (conflict != null) {
+            if (requirementConflict != null) {
                 state = ResponseAnswerState.CONFLICTING;
-                note = "The answer differs from " + conflict.id() + ": " + oneLine(conflict.text());
+                note = requirementConflict;
+            } else if (previousConflict != null) {
+                state = ResponseAnswerState.CONFLICTING;
+                note = previousConflict;
+            } else if (ResponseConflictAnalyzer.internalContradiction(answerText)) {
+                state = ResponseAnswerState.CONFLICTING;
+                note = "The answer contradicts itself. Ask the client to confirm one clear answer.";
             } else if (!matchedOptions.isEmpty()) {
                 if (q.answerType() == AnswerType.SINGLE_CHOICE && matchedOptions.size() > 1) {
                     state = ResponseAnswerState.AMBIGUOUS;
@@ -264,6 +284,9 @@ public class ResponseReconciler {
                             ? "The answer matches the option: " + oneLine(matchedOptions.get(0))
                             : "The answer matches the options: " + String.join(", ", matchedOptions);
                 }
+            } else if (ResponseConflictAnalyzer.incomplete(answerText)) {
+                state = ResponseAnswerState.PARTIALLY_ANSWERED;
+                note = "The answer is incomplete (it says more is still coming). Ask for the missing details.";
             } else if (!vague.isEmpty() || HEDGE.matcher(answerText).find()) {
                 state = ResponseAnswerState.AMBIGUOUS;
                 note = vague.isEmpty()

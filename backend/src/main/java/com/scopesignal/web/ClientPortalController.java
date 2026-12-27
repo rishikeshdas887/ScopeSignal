@@ -13,9 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.scopesignal.service.ClientPortalService;
 import com.scopesignal.service.FeedbackService;
+import com.scopesignal.web.dto.ClientDraftView;
 import com.scopesignal.web.dto.ClientPortalView;
 import com.scopesignal.web.dto.ClientSubmissionRequest;
+import com.scopesignal.web.dto.DraftSaveRequest;
 import com.scopesignal.web.dto.FeedbackSubmitRequest;
+import org.springframework.web.bind.annotation.PutMapping;
 
 /** Public client portal. Protected only by the invitation token. No freelancer session access. */
 @RestController
@@ -33,6 +36,12 @@ public class ClientPortalController {
     @GetMapping
     public ClientPortalView view(@PathVariable String token) {
         return portalService.getPortal(token);
+    }
+
+    @PutMapping("/draft")
+    public ClientDraftView saveDraft(
+            @PathVariable String token, @RequestBody(required = false) DraftSaveRequest request) {
+        return portalService.saveDraft(token, request);
     }
 
     @PostMapping("/responses")

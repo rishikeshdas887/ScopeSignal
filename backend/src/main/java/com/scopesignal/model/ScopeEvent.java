@@ -18,6 +18,7 @@ public record ScopeEvent(
     public static final String REQUIREMENT_ADDED = "REQUIREMENT_ADDED";
     public static final String REQUIREMENT_REMOVED = "REQUIREMENT_REMOVED";
     public static final String CLIENT_ANSWER = "CLIENT_ANSWER";
+    public static final String ANSWER_DECISION = "ANSWER_DECISION";
     public static final String CLIENT_RESPONSE = "CLIENT_RESPONSE";
     public static final String FREELANCER_EDIT = "FREELANCER_EDIT";
     public static final String CLARIFICATION_ACCEPTED = "CLARIFICATION_ACCEPTED";
