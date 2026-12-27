@@ -142,10 +142,7 @@ Notes:
 
 - Backend port is `APP_PORT` (default **8081**). Do not use `PORT`: some shells
   preset it (for example `PORT=0`).
-- On this laptop the storage disk already holds the Maven cache and the root
-  disk is nearly full. If `~/.m2` is empty, add
-  `-Dmaven.repo.local=/media/whitedevil/storage3/.m2/repository` to the Maven
-  command. For the npm commands use `npm_config_cache=/media/whitedevil/storage3/.npm`.
+- Maven uses `~/.m2` by default and npm uses `~/.npm` by default.
 - Health check: `curl http://127.0.0.1:8081/api/health`
 
 ### 2. Frontend
@@ -285,7 +282,7 @@ npm test
 npm run build
 ```
 
-Verified on 26–27 December 2026 (Round 3): backend **199 tests in 33 classes, 0 failures/errors/skipped**; frontend **81 tests in 12 files**; production build passed. Live browser and API checks ran separately against production (see `docs/07-security-audit.md`).
+Verified on 27 December 2026 (rerun): backend **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**; frontend **88 tests in 15 files, 0 failures**; production build passed. Live browser and API checks ran separately against production (see `docs/round3/TEST_REPORT.md`).
 
 ## Sample request for demos
 

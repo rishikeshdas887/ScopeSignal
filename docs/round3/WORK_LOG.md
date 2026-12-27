@@ -66,3 +66,30 @@ commit follows this log.
 - Regenerated `docs/round3/round3-submission.html` and
   `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` with real screenshots,
   test totals, roadmap and judge instructions.
+
+### Documentation corrections
+
+- Corrected stale current-status test totals in `README.md`: the old
+  "199 tests in 33 classes / 81 tests in 12 files" paragraph was replaced
+  with the verified rerun totals: backend 210 tests in 37 classes
+  (0 failures, 0 errors, 0 skipped) and frontend 88 tests in 15 files
+  (0 failures).
+- Reran the backend suite on a disposable PostgreSQL instance
+  (`127.0.0.1:55432`, database `scopesignal_test`) and the frontend suite
+  plus `npm run build`. Backend: 210 tests, 37 classes, 0 failures,
+  0 errors, 0 skipped. Frontend: 88 tests in 15 files, 0 failures.
+  Frontend build passes.
+- Updated the "Round 3 re-verification" numbers and scope commit in
+  `docs/07-security-audit.md` (backend 210/37, frontend 88/15, scope
+  commit `52314e3`).
+- Removed the laptop-specific storage paths from the README setup notes.
+  The README now says Maven uses `~/.m2` and npm uses `~/.npm` by
+  default.
+- Redacted the one-time invitation link (token) from
+  `docs/round3/screenshots/r3-prod-02-invitation.png` in the submission
+  package, because submission screenshots must not expose invitation
+  tokens.
+- Regenerated `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` from
+  `docs/round3/round3-submission.html` with headless Chrome (Google
+  Chrome 159). The PDF has 58 pages and contains the redacted
+  screenshot.

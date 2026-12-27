@@ -4,11 +4,11 @@ Date: 2026-12-24 (first pass 2026-12-23; re-verified after live deployment). Sco
 
 ## Round 3 re-verification (26–27 December 2026)
 
-Scope: commit `5115cee` (deployed to Render `live` and Vercel `READY`) adding persisted scope versions, the AI reconciliation advisor/parser and UI changes, on top of the controls above.
+Scope: commit `52314e3` (deployed to Render `live` and Vercel `READY`) adding persisted scope versions, the AI reconciliation advisor/parser and UI changes, on top of the controls above.
 
 ### Method and actual results
 - Manual review of all new/changed backend and frontend code: `ScopeVersionService`, `InsightsService.compare/attributeChanges`, `ScopeVersionController`, `AiReconciliationParser`, `ResponseReconciliationAdvisor`, `GeminiAiProvider.generateReconciliation`, `ResponseService` AI merge/follow-up logic, `SessionSnapshot` compatibility, `SessionInsightsTab`, `ResponsesTab`, `AnalysisPage` refresh and `ClientPortalPage`.
-- Automated tests: backend `mvn test` with local PostgreSQL 5434 -> **199 tests in 33 classes, 0 failures, 0 errors, 0 skipped**; frontend `npx vitest run` -> **81 tests in 12 files, 0 failures**; `npm run build` passes. New tests cover strict AI schema/evidence/question-id rejection, AI success/fallback/mapping/review/follow-up, version creation/no-duplicate/compare attribution/optimistic-lock conflict/snapshot round trip, and version-history/compare UI.
+- Automated tests: backend `mvn test` with local PostgreSQL -> **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**; frontend `npx vitest run` -> **88 tests in 15 files, 0 failures**; `npm run build` passes. New tests cover strict AI schema/evidence/question-id rejection, AI success/fallback/mapping/review/follow-up, version creation/no-duplicate/compare attribution/optimistic-lock conflict/snapshot round trip, and version-history/compare UI.
 - Dependency scans actually run on this pass: OSV `querybatch` on 55 resolved backend runtime Maven packages -> **0 advisories**; `npm audit --json` in `frontend` -> **0 vulnerabilities** (all severities). Base container image scan still not run.
 - Local Playwright E2E (real Gemini, local PostgreSQL): fresh browser contexts, portal origin `http://127.0.0.1:5173`, AI engine label `ai-reconciler-v1+rule-reconciler-v2`, 5 fully answered answers applied, 6 persisted versions, compare API, brief; **0 console/page errors**.
 - Production Playwright E2E in fresh browser contexts (Vercel + Render + Render PostgreSQL): portal origin `https://scope-signal-gray.vercel.app`, 12 approved portal questions answered without an account, AI-assisted round label, 5 reviewed answers applied, 6 versions, compare shows `Client answer` and `Source: q-13`, **0 console/page errors**. Production test session id was used only for a no-token check.
@@ -147,4 +147,4 @@ Scope: commit `5115cee` (deployed to Render `live` and Vercel `READY`) adding pe
 - Live review-page check (24 Dec 2026, fresh private context): pre-warm health 200; `/` loaded ~1.47 s; CTA at y=307 (desktop) / y=286 (mobile); click -> `/reviews` ~1.25 s; reload works; mobile scrollWidth 390 (no overflow); 0 errors.
 - Local review E2E (24 Dec 2026, mock AI + local PostgreSQL + synthetic test data): client sends feedback with consent -> acknowledgement -> Read client reviews -> `/reviews` shows anonymised 5-star Palimpsest card -> reload keeps it; 0 errors.
 
-- Round 3 re-verification: backend 199 tests / 33 classes, 0 failures/errors/skipped; frontend 81 tests / 12 files, 0 failures; production Playwright E2E succeeded with 0 console/page errors; OSV 55 backend runtime packages -> 0, npm audit -> 0. See the Round 3 section above.
+- Round 3 re-verification: backend 210 tests / 37 classes, 0 failures/errors/skipped; frontend 88 tests / 15 files, 0 failures; production Playwright E2E succeeded with 0 console/page errors; OSV 55 backend runtime packages -> 0, npm audit -> 0. See the Round 3 section above.
