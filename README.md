@@ -54,6 +54,11 @@ Important honesty notes:
 - Frontend production build passes.
 - Local Playwright E2E: analysis -> approve questions -> invitation -> draft save/restore in a fresh browser context -> submit round 1 -> follow-up draft -> publish round 2 -> client submission round 2 -> reviewer approval and settle -> versions, diff, impact, sign-off, export, brief. 0 console/page errors.
 - Production Playwright E2E: the same flow on the live services. 0 console/page errors.
+- Clean clone verification: fresh clone from GitHub. Java 21, Maven 3.9.12, Node 24, npm 11. Backend compile, frontend build, backend tests and frontend tests pass. Backend tests: 210 in 37 classes, 0 failures. Frontend tests: 88 in 15 files, 0 failures (run with limited workers in this environment).
+- Local judge journey with mock AI: the full workflow re-run on a local stack with disposable PostgreSQL. All 19 records pass. 0 console errors.
+- Targeted reliability tests: 17 tests, 0 failures.
+- Cross-browser: Chromium (headless Chrome 159) and Firefox journeys pass all records with 0 console errors.
+- Production smoke: frontend HTTP 200 on `/`, `/client/test-token`, `/insights` and `/reviews`. Backend health HTTP 200 with `aiMode=gemini` and `persistence=postgres`.
 
 ### New REST endpoints
 

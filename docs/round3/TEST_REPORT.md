@@ -86,3 +86,65 @@ Both runs recorded **0 console errors** and **0 failed network requests**.
 - Base image OS scanning.
 - A production cold start measured from a fully asleep service without the
   pre-warm flow.
+
+
+## Technical-only verification pass (27 December 2026)
+
+This pass added new local verification. It did not change the application code.
+
+### Clean clone
+
+- Cloned the repository into a disposable folder.
+- The clone had no `.env` and no database files.
+- Prerequisites: Java 21, Maven 3.9.12, Node 24, npm 11.
+- Frontend `npm install`: 112 packages, 0 vulnerabilities.
+- Backend `mvn compile`: pass.
+- Frontend build: pass.
+- Backend tests with `DATABASE_URL` on a disposable PostgreSQL: 210 tests, 37 classes, 0 failures, 0 errors, 0 skipped.
+- Frontend tests: 88 tests, 15 files, 0 failures (run with limited workers in this environment).
+
+### Local run
+
+- Backend from the clean clone: `.env` from `.env.example`, mock AI mode, health 200.
+- Frontend dev server on `127.0.0.1:5173`: HTTP 200. The `/api` proxy to the backend works.
+
+### Local judge journey (mock AI)
+
+- Re-ran the full workflow on a local stack with a disposable PostgreSQL. Backend health: 200, aiMode=Mock, persistence=postgres.
+- All 19 records pass: role selection and workspace, main analysis, question approval, invitation, draft autosave and restore in a new browser context, client submission round 1, freelancer response review, follow-up question edit and approval, round 2 publication, client submission round 2, decision approval and settle, version comparison and impact, sign-off, reload persistence, impact report download, scope brief.
+- 0 console errors. The Chromium run had 3 expected aborted health checks at browser close; the Firefox run had 0.
+
+### Targeted reliability tests
+
+- 17 tests, 0 failures. Covers optimistic locking (stale save rejected, two independent instances cannot overwrite each other, concurrent writers have exactly one winner), duplicate client submissions (only once), duplicate feedback (`DUPLICATE_FEEDBACK`), duplicate scope-version creation (no duplicate on the same save), transaction rollback on invitation failure, and invitation scoping to one session.
+
+### Cross-browser
+
+- Chromium (headless Chrome 159): all 19 records pass, 0 console errors.
+- Firefox (Playwright Firefox build): all 19 records pass, 0 console errors.
+- WebKit: untested. The WebKit build downloaded, but the host is missing required libraries.
+
+### PDF audit
+
+- 58 pages, letter size, no blank pages, no cropped text.
+- No invitation token in the text or in any embedded image.
+- 16 screenshots embedded; sizes match the source screenshots.
+- Test totals correct: 210 tests in 37 classes; 88 tests in 15 files.
+- All three commitment explanations present.
+- The roadmap shows the Round 2 baseline (Done) and the Round 3 phases (Done in Round 3).
+- Residual items remain: base image scan, load/soak, full cross-browser matrix, real mobile device test, and Google Drive/Form submission.
+
+### Production smoke
+
+- Frontend `https://scope-signal-gray.vercel.app`: HTTP 200 on `/`, `/client/test-token`, `/insights`, `/reviews`.
+- Backend health: HTTP 200 with `aiMode=gemini` and `persistence=postgres`.
+
+### OS image scan
+
+- Not done. No OS scanner is installed and the Docker daemon is not running.
+
+### Commit attribution
+
+- Application code commit: `52314e3`.
+- Latest documentation commit: `d350336`.
+- Production is deployed from `main` (latest main commit: `d350336`).
