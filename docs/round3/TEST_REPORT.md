@@ -97,7 +97,7 @@ This pass added new local verification. It did not change the application code.
 - Cloned the repository into a disposable folder.
 - The clone had no `.env` and no database files.
 - Prerequisites: Java 21, Maven 3.9.12, Node 24, npm 11.
-- Frontend `npm install`: 112 packages, 0 vulnerabilities.
+- Frontend `npm install`: completed; 0 vulnerabilities (npm audit).
 - Backend `mvn compile`: pass.
 - Frontend build: pass.
 - Backend tests with `DATABASE_URL` on a disposable PostgreSQL: 210 tests, 37 classes, 0 failures, 0 errors, 0 skipped.
