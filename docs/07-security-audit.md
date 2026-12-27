@@ -1,5 +1,7 @@
 # Security Audit Report (ScopeSignal)
 
+> Latest full 150-control audit and hardening pass (27 December 2026, branch `security-hardening`, code commit `4c50ccf`): see [08-security-hardening-2026-12-27.md](08-security-hardening-2026-12-27.md). This file keeps the earlier audit record below.
+
 Date: 2026-12-24 (first pass 2026-12-23; re-verified after live deployment). Scope: backend (Spring Boot 4.1.1 / Java 21), frontend (Vite/React), local PostgreSQL on 127.0.0.1:5434 and production on Vercel + Render. No login, no OTP, no accounts: the freelancer session token and the client invitation token are the only access controls, by design.
 
 ## Round 3 re-verification (26–27 December 2026)

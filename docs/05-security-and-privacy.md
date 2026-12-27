@@ -44,6 +44,12 @@
   rating and date.
 - Ratings are never produced or inferred by Gemini.
 
+## Hardening pass (27 December 2026)
+- Open client portal rounds expose only questions that are currently approved, as well as draft and submit validation. Rounds the client already submitted keep their question history for existing multi-round workflows.
+- The in-memory rate limiter key map has a hard cap (20,000 buckets) with stale cleanup and oldest-entry eviction.
+- Gemini responses larger than 1 MB are rejected without retry; prompt closing-tag escaping also covers whitespace variants.
+- Denied session access, denied moderation and rate-limit rejections are logged without tokens, ids, keys or client addresses. See [08-security-hardening-2026-12-27.md](08-security-hardening-2026-12-27.md).
+
 ## Persistence
 - `DATABASE_URL`, `DATABASE_USERNAME` and `DATABASE_PASSWORD` come from environment variables
   and are never committed. Secrets stay out of frontend builds.
