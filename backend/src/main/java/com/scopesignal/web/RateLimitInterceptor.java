@@ -2,6 +2,8 @@ package com.scopesignal.web;
 
 import java.time.Duration;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -26,6 +28,8 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
+
+    private static final Logger log = LoggerFactory.getLogger(RateLimitInterceptor.class);
 
     private final RateLimiter limiter;
     private final int analysisLimit;
@@ -106,6 +110,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private void enforce(String key, int limit, Duration window) {
         RateLimiter.Decision decision = limiter.tryAcquire(key, limit, window);
         if (!decision.allowed()) {
+            // Log the bucket type only (analysis, client, portal, moderation, session).
+            int split = key.indexOf(':');
+            log.warn("Rate limit reached for {} bucket", split > 0 ? key.substring(0, split) : "api");
             throw new RateLimitedException(decision.retryAfterSeconds());
         }
     }

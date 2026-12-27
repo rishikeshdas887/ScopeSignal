@@ -1,5 +1,6 @@
 package com.scopesignal.ai;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.SocketTimeoutException;
@@ -38,8 +39,10 @@ public class GeminiAiProvider implements AiProvider {
     static final int MAX_ATTEMPTS = 3;
     static final long FIRST_RETRY_DELAY_MS = 400;
     static final long SECOND_RETRY_DELAY_MS = 1200;
+    /** Maximum accepted Gemini response size. Larger responses are rejected without being buffered. */
+    static final int MAX_RESPONSE_BYTES = 1_000_000;
     /** A request that contains the wrapper tag cannot close the data block early. */
-    private static final Pattern CLIENT_REQUEST_CLOSE = Pattern.compile("(?i)</client_request>");
+    private static final Pattern CLIENT_REQUEST_CLOSE = Pattern.compile("(?i)</\\s*client_request\\s*>");
 
     private final RestClient restClient;
     private final String model;
@@ -107,7 +110,7 @@ public class GeminiAiProvider implements AiProvider {
         if (text == null) {
             return "";
         }
-        return Pattern.compile("(?i)</" + Pattern.quote(tag) + ">")
+        return Pattern.compile("(?i)</\\s*" + Pattern.quote(tag) + "\\s*>")
                 .matcher(text)
                 .replaceAll("<\\\\/" + tag + ">");
     }
@@ -134,11 +137,19 @@ public class GeminiAiProvider implements AiProvider {
                         .exchange((request, res) -> {
                             byte[] bytes;
                             try (InputStream in = res.getBody()) {
-                                bytes = in.readAllBytes();
+                                try {
+                                    bytes = readBounded(in, MAX_RESPONSE_BYTES);
+                                } catch (ResponseTooLargeException e) {
+                                    return new RawResponse(res.getStatusCode().value(), "", true);
+                                }
                             }
-                            return new RawResponse(res.getStatusCode().value(), new String(bytes, StandardCharsets.UTF_8));
+                            return new RawResponse(res.getStatusCode().value(),
+                                    new String(bytes, StandardCharsets.UTF_8), false);
                         });
 
+                if (response.tooLarge()) {
+                    throw new AiInvalidOutputException("The AI response was too large.");
+                }
                 int status = response.status();
                 if (status == 200) {
                     return extractText(response.body());
@@ -211,6 +222,24 @@ public class GeminiAiProvider implements AiProvider {
         return result;
     }
 
+    private static byte[] readBounded(InputStream in, int maxBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            total += read;
+            if (total > maxBytes) {
+                throw new ResponseTooLargeException();
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
+    }
+
+    private static final class ResponseTooLargeException extends IOException {
+    }
+
     private static String readResource(String path) {
         try (InputStream in = new ClassPathResource(path).getInputStream()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -240,6 +269,6 @@ public class GeminiAiProvider implements AiProvider {
         }
     }
 
-    private record RawResponse(int status, String body) {
+    private record RawResponse(int status, String body, boolean tooLarge) {
     }
 }

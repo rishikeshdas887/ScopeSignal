@@ -130,6 +130,32 @@ class RateLimitInterceptorTest {
         trusted.perform(post("/api/analyses").header("X-Forwarded-For", "1.1.1.2")).andExpect(status().isOk());
     }
 
+    @Test
+    void portalWritesAndModerationAttemptsHaveDedicatedBuckets() throws Exception {
+        MockMvc mvc = mvc(1000, 1000, 1000, false);
+
+        // Portal writes: 30 per client per minute, independent per client address.
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(put("/api/client/token-abc/draft")).andExpect(status().isOk());
+        }
+        mvc.perform(put("/api/client/token-abc/draft"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+        mvc.perform(from(put("/api/client/token-abc/draft"), "10.9.9.9")).andExpect(status().isOk());
+
+        // Moderation key guessing: 10 attempts per client per minute.
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(from(post("/api/insights/feedback/fb-1/moderation"), "10.9.9.10"))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(from(post("/api/insights/feedback/fb-1/moderation"), "10.9.9.10"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+        // A different client address still has its own moderation attempts.
+        mvc.perform(from(post("/api/insights/feedback/fb-1/moderation"), "10.9.9.11"))
+                .andExpect(status().isOk());
+    }
+
     @RestController
     static class TestController {
 
@@ -151,6 +177,16 @@ class RateLimitInterceptorTest {
         @GetMapping("/api/health")
         Map<String, String> health() {
             return Map.of("status", "UP");
+        }
+
+        @PutMapping("/api/client/{token}/draft")
+        Map<String, String> draft(@PathVariable String token) {
+            return Map.of("status", "saved");
+        }
+
+        @PostMapping("/api/insights/feedback/{feedbackId}/moderation")
+        Map<String, String> moderation(@PathVariable String feedbackId) {
+            return Map.of("status", "PUBLISHED");
         }
     }
 }

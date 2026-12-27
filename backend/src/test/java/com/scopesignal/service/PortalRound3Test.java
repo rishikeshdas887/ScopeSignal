@@ -27,6 +27,7 @@ import com.scopesignal.persistence.SessionRepository;
 import com.scopesignal.web.dto.ClientAnswerInput;
 import com.scopesignal.web.dto.ClientDraftView;
 import com.scopesignal.web.dto.ClientPortalView;
+import com.scopesignal.web.dto.ClientQuestion;
 import com.scopesignal.web.dto.ClientRoundView;
 import com.scopesignal.web.dto.ClientSubmissionRequest;
 import com.scopesignal.web.dto.CreatedInvitation;
@@ -280,6 +281,47 @@ class PortalRound3Test {
         assertApi(() -> portalService.getPortal(revoked.token()), HttpStatus.GONE, "INVITATION_REVOKED");
         assertThat(invitationService.history(sessionId, revoked.invitation().id()))
                 .extracting(InvitationAuditEvent::type).contains(InvitationAuditEvent.REVOKED);
+    }
+
+    @Test
+    void unapprovedQuestionIsHiddenFromPortalEvenAfterPublishing() {
+        CreatedInvitation created = invite();
+        String qid = vagueQuestionId();
+        // Save a draft answer first; it must not leak after the question is unapproved.
+        portalService.saveDraft(created.token(),
+                new DraftSaveRequest(1, List.of(new ClientAnswerInput(qid, "Private draft answer")), 0L));
+        assertThat(portalService.getPortal(created.token()).questions())
+                .extracting(ClientQuestion::id).contains(qid);
+
+        setApproved(qid, false);
+
+        ClientPortalView hidden = portalService.getPortal(created.token());
+        assertThat(hidden.questions()).extracting(ClientQuestion::id).doesNotContain(qid);
+        assertThat(hidden.draftAnswers()).doesNotContainKey(qid);
+        assertThat(hidden.rounds()).flatExtracting(ClientRoundView::questions)
+                .extracting(ClientQuestion::id).doesNotContain(qid);
+        assertApi(() -> portalService.saveDraft(created.token(),
+                        new DraftSaveRequest(1, List.of(new ClientAnswerInput(qid, "Still hidden")), 1L)),
+                HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+        assertApi(() -> portalService.submitResponse(created.token(),
+                        new ClientSubmissionRequest(List.of(new ClientAnswerInput(qid, "Still hidden")))),
+                HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+
+        setApproved(qid, true);
+        assertThat(portalService.getPortal(created.token()).questions())
+                .extracting(ClientQuestion::id).contains(qid);
+    }
+
+    private void setApproved(String questionId, boolean approved) {
+        SessionState session = store.get(sessionId).orElseThrow();
+        List<QuestionInput> inputs = new ArrayList<>();
+        for (ClarificationQuestion q : session.analysis().questions()) {
+            inputs.add(new QuestionInput(q.id(), q.text(), q.reason(), q.priority(), q.priorityReason(),
+                    q.answerType(), q.options(), q.allowOther(), q.allowNotDecided(),
+                    q.relatedRequirementIds(), q.id().equals(questionId) ? approved : q.approved(),
+                    q.origin(), q.order()));
+        }
+        questionService.replaceQuestions(sessionId, inputs);
     }
 
     private static void assertApi(org.assertj.core.api.ThrowableAssert.ThrowingCallable call,

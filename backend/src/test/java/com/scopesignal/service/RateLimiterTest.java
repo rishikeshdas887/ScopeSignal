@@ -59,6 +59,22 @@ class RateLimiterTest {
     }
 
     @Test
+    void trackedKeysAreBoundedUnderAFloodOfUniqueKeys() {
+        long[] clock = {0};
+        RateLimiter capped = new RateLimiter(() -> clock[0], 100);
+        Duration window = Duration.ofSeconds(60);
+
+        for (int i = 0; i < 2000; i++) {
+            assertThat(capped.tryAcquire("client:10.0." + (i / 250) + "." + (i % 250), 5, window).allowed())
+                    .isTrue();
+            assertThat(capped.trackedKeys()).isLessThanOrEqualTo(100);
+        }
+        // New keys are still tracked and limited after old buckets were evicted.
+        assertThat(capped.tryAcquire("client:new-key", 1, window).allowed()).isTrue();
+        assertThat(capped.tryAcquire("client:new-key", 1, window).allowed()).isFalse();
+    }
+
+    @Test
     void rejectsInvalidLimits() {
         assertThatThrownBy(() -> limiter.tryAcquire("k", 0, Duration.ofSeconds(1)))
                 .isInstanceOf(IllegalArgumentException.class);

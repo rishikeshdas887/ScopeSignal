@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,7 @@ import com.scopesignal.web.dto.FeedbackSubmitRequest;
 @Service
 public class FeedbackService {
 
+    private static final Logger log = LoggerFactory.getLogger(FeedbackService.class);
     static final int MAX_COMMENT = 1000;
     private static final Pattern CONTROL_CHARS =
             Pattern.compile("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]");
@@ -85,6 +88,8 @@ public class FeedbackService {
     public Map<String, String> moderate(String feedbackId, String key, boolean moderated) {
         if (moderationKey.isBlank() || key == null
                 || !SessionTokens.constantTimeEquals(moderationKey, key)) {
+            // Log the event only. Never log the supplied key or the feedback id.
+            log.warn("Moderation access denied: missing or invalid moderation key");
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Moderation access was denied.");
         }
         Feedback feedback = repository.findFeedbackById(feedbackId).orElseThrow(() ->

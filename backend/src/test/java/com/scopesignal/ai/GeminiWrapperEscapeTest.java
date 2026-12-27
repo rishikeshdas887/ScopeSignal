@@ -15,6 +15,13 @@ class GeminiWrapperEscapeTest {
     }
 
     @Test
+    void closingTagWithExtraSpacesIsAlsoEscaped() {
+        String escaped = GeminiAiProvider.escapeWrapperTag("x </ client_request > y");
+        assertThat(escaped).doesNotContain("</ client_request >");
+        assertThat(escaped).contains("\\");
+    }
+
+    @Test
     void nullBecomesEmpty() {
         assertThat(GeminiAiProvider.escapeWrapperTag(null)).isEmpty();
     }

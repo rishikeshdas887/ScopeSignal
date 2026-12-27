@@ -312,7 +312,8 @@ public class ClientPortalService {
             InvitationRound synthetic = new InvitationRound(
                     "legacy-" + invitation.id(), invitation.id(), 1, baseIds, status,
                     invitation.createdAt(), invitation.createdAt(), invitation.respondedAt());
-            List<ClarificationQuestion> questions = questionsFor(synthetic, byId, true);
+            List<ClarificationQuestion> questions = questionsFor(synthetic, byId,
+                    InvitationRound.OPEN.equals(synthetic.status()));
             return new RoundContext(1, List.of(synthetic), synthetic, questions, true);
         }
         List<InvitationRound> sorted = persisted.stream()
@@ -326,10 +327,15 @@ public class ClientPortalService {
             }
         }
         InvitationRound current = open != null ? open : latest;
-        List<ClarificationQuestion> questions = questionsFor(current, byId, false);
+        List<ClarificationQuestion> questions = questionsFor(current, byId,
+                InvitationRound.OPEN.equals(current.status()));
         return new RoundContext(current.roundNumber(), sorted, open, questions, false);
     }
 
+    /**
+     * Only approved questions are shared in an open round, even after the round was published.
+     * Rounds the client already submitted keep their question history for answers they saw.
+     */
     private static List<ClarificationQuestion> questionsFor(InvitationRound round,
                                                              Map<String, ClarificationQuestion> byId,
                                                              boolean approvedOnly) {
@@ -369,7 +375,8 @@ public class ClientPortalService {
         }
         List<ClientRoundView> views = new ArrayList<>();
         for (InvitationRound round : ctx.rounds()) {
-            List<ClarificationQuestion> qs = questionsFor(round, byId, ctx.synthetic());
+            List<ClarificationQuestion> qs = questionsFor(round, byId,
+                    InvitationRound.OPEN.equals(round.status()));
             List<ClientQuestion> clientQuestions = qs.stream().map(ClientQuestion::of).toList();
             Map<String, String> answers;
             if (InvitationRound.OPEN.equals(round.status()) && ctx.openRound() != null) {
