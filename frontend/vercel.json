@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/((?!assets/|favicon\\.svg|favicon\\.ico).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|favicon\\.svg|favicon\\.ico|theme-init\\.js).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

@@ -1,5 +1,6 @@
 import { useState, type FocusEvent, type PointerEvent } from 'react';
 import MerciWordmark from '../components/MerciWordmark';
+import ThemeToggle from '../theme/ThemeToggle';
 
 export type UserRole = 'freelancer' | 'client';
 
@@ -70,6 +71,9 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
   return (
     <main className="role-gate">
       <div className="role-gate-inner">
+        <div className="role-gate-toolbar">
+          <ThemeToggle />
+        </div>
         <div className="role-gate-top">
           <span className="role-brand">
             <span className="brand-mark" aria-hidden="true">

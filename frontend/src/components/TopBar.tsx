@@ -1,4 +1,5 @@
 import MerciWordmark from './MerciWordmark';
+import ThemeToggle from '../theme/ThemeToggle';
 
 interface TopBarProps {
   onNavigate: (to: string) => void;
@@ -15,7 +16,10 @@ export default function TopBar({ onNavigate, minimal = false }: TopBarProps) {
         <MerciWordmark />
       </button>
       {minimal ? (
-        <span className="topbar-context">Client portal</span>
+        <div className="topbar-minimal-group">
+          <span className="topbar-context">Client portal</span>
+          <ThemeToggle />
+        </div>
       ) : (
         <>
           <nav className="topnav" aria-label="Main">
@@ -26,13 +30,16 @@ export default function TopBar({ onNavigate, minimal = false }: TopBarProps) {
               Reviews &amp; insights
             </button>
           </nav>
-          <button
-            type="button"
-            className="btn btn-primary btn-small topbar-cta"
-            onClick={() => onNavigate('/')}
-          >
-            New analysis
-          </button>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-small topbar-cta"
+              onClick={() => onNavigate('/')}
+            >
+              New analysis
+            </button>
+            <ThemeToggle />
+          </div>
         </>
       )}
     </header>
