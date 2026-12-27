@@ -3970,3 +3970,346 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Merci wordmark motion (all pages) ---------- */
+
+.merci-wordmark {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  perspective: 500px;
+}
+
+.merci-letters {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.merci-letter {
+  display: inline-block;
+  transform-origin: 50% 85%;
+  backface-visibility: hidden;
+  will-change: transform, opacity, filter;
+  animation-duration: 0.95s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  animation-delay: calc(var(--i, 0) * 42ms);
+}
+
+.merci-wordmark[data-effect='blur'] .merci-letter {
+  animation-name: merci-blur;
+}
+
+.merci-wordmark[data-effect='rise'] .merci-letter {
+  animation-name: merci-rise;
+}
+
+.merci-wordmark[data-effect='flip'] .merci-letter {
+  animation-name: merci-flip;
+}
+
+.merci-wordmark[data-effect='wave'] .merci-letter {
+  animation-name: merci-wave;
+  animation-duration: 0.85s;
+}
+
+.merci-wordmark[data-effect='typewriter'] .merci-letter {
+  animation-name: merci-typewriter;
+  animation-duration: 0.08s;
+  animation-timing-function: steps(1, end);
+  animation-delay: calc(var(--i, 0) * 72ms);
+}
+
+.merci-wordmark[data-effect='scramble'] .merci-letter {
+  animation-name: merci-scramble-settle;
+  animation-duration: 0.45s;
+  animation-timing-function: steps(2, end);
+}
+
+@keyframes merci-blur {
+  from {
+    opacity: 0.2;
+    filter: blur(9px);
+    transform: scale(1.12);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes merci-rise {
+  from {
+    opacity: 0.15;
+    transform: translateY(0.7em) rotate(6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes merci-flip {
+  from {
+    opacity: 0.1;
+    transform: rotateX(-96deg) translateY(0.08em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes merci-wave {
+  0% {
+    opacity: 0.3;
+    transform: translateY(0.32em);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-0.26em);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes merci-typewriter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes merci-scramble-settle {
+  from {
+    opacity: 0.45;
+    transform: translateY(0.06em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Front page role selection motion ---------- */
+
+.role-gate-inner {
+  width: min(100%, 1040px);
+}
+
+.role-grid {
+  perspective: 1400px;
+  align-items: stretch;
+}
+
+.role-card {
+  isolation: isolate;
+  overflow: hidden;
+  animation-fill-mode: backwards;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.38s ease,
+    border-color 0.38s ease,
+    background 0.45s ease,
+    color 0.35s ease;
+}
+
+.role-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--glow-x, 50%) var(--glow-y, 0%),
+    rgba(255, 255, 255, 0.4),
+    transparent 58%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.role-card.is-active::before {
+  opacity: 1;
+}
+
+.role-ghost {
+  position: absolute;
+  top: -0.1em;
+  right: 0.14em;
+  z-index: 1;
+  color: rgba(120, 74, 38, 0.09);
+  font-family: var(--font-display);
+  font-size: clamp(6rem, 11vw, 9rem);
+  font-style: italic;
+  font-weight: 700;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  pointer-events: none;
+  user-select: none;
+  transform: translateY(0) scale(1);
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.4s ease;
+}
+
+.role-sheen {
+  position: absolute;
+  inset: -25%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(115deg, transparent 34%, rgba(255, 255, 255, 0.5) 48%, transparent 62%);
+  transform: translateX(-130%) skewX(-8deg);
+}
+
+.role-card.is-active .role-sheen {
+  opacity: 1;
+  animation: role-sheen-sweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes role-sheen-sweep {
+  from {
+    transform: translateX(-130%) skewX(-8deg);
+  }
+  to {
+    transform: translateX(130%) skewX(-8deg);
+  }
+}
+
+.role-icon,
+.role-kicker,
+.role-title,
+.role-text,
+.role-steps,
+.role-action {
+  position: relative;
+  z-index: 3;
+}
+
+.role-card.is-active {
+  color: #fffdf8;
+  border-color: rgba(255, 255, 255, 0.85);
+  transform: translateY(-10px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(1.02);
+  box-shadow:
+    0 36px 80px rgba(40, 14, 8, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.role-card.is-active:hover {
+  transform: translateY(-10px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(1.02);
+}
+
+.role-card-freelancer.is-active {
+  background:
+    radial-gradient(circle at 86% 10%, rgba(122, 226, 208, 0.38), transparent 46%),
+    linear-gradient(160deg, #0b5b54 0%, #128272 62%, #0d6b62 100%);
+}
+
+.role-card-client.is-active {
+  background:
+    radial-gradient(circle at 86% 10%, rgba(255, 197, 130, 0.42), transparent 46%),
+    linear-gradient(160deg, #7a3a1c 0%, #a85826 62%, #8d451f 100%);
+}
+
+.role-card.is-active .role-ghost {
+  color: rgba(255, 255, 255, 0.17);
+  transform: translateY(-6px) scale(1.08) rotate(-3deg);
+}
+
+.role-card.is-active .role-icon {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fffdf8;
+}
+
+.role-card.is-active .role-kicker {
+  color: rgba(255, 248, 236, 0.88);
+}
+
+.role-card.is-active .role-title {
+  color: #fffdf8;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.22);
+}
+
+.role-card.is-active .role-text {
+  color: #fff7ec;
+}
+
+.role-card.is-active .role-steps {
+  border-top-color: rgba(255, 255, 255, 0.28);
+}
+
+.role-card.is-active .role-step {
+  color: #fdf3e6;
+}
+
+.role-card.is-active .role-step-num {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fffdf8;
+}
+
+button.role-action {
+  border: 0;
+  font-family: inherit;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.role-card.is-active .role-action {
+  gap: 12px;
+  background: #fffaf2;
+  color: #0b4f49;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+}
+
+.role-card-client.is-active .role-action {
+  color: #7a3a1c;
+}
+
+.role-action:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 3px;
+}
+
+.role-card.is-active .role-action:focus-visible {
+  outline-color: #fffdf8;
+}
+
+@media (max-width: 720px) {
+  .role-card.is-active,
+  .role-card.is-active:hover {
+    transform: translateY(-4px) scale(1.005);
+  }
+
+  .role-ghost {
+    font-size: clamp(5rem, 24vw, 7.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merci-letter {
+    animation: none !important;
+  }
+
+  .role-card,
+  .role-card.is-active,
+  .role-card.is-active:hover {
+    transform: none !important;
+  }
+
+  .role-sheen {
+    display: none;
+    animation: none !important;
+  }
+
+  .role-ghost {
+    transition: none !important;
+  }
+}

@@ -1,3 +1,5 @@
+import MerciWordmark from './MerciWordmark';
+
 interface TopBarProps {
   onNavigate: (to: string) => void;
   minimal?: boolean;
@@ -10,7 +12,7 @@ export default function TopBar({ onNavigate, minimal = false }: TopBarProps) {
         <span className="brand-mark" aria-hidden="true">
           ◇
         </span>
-        <span className="wordmark">ScopeSignal</span>
+        <MerciWordmark />
       </button>
       {minimal ? (
         <span className="topbar-context">Client portal</span>

@@ -1,3 +1,6 @@
+import { useState, type FocusEvent, type PointerEvent } from 'react';
+import MerciWordmark from '../components/MerciWordmark';
+
 export type UserRole = 'freelancer' | 'client';
 
 interface RoleGateProps {
@@ -5,8 +8,65 @@ interface RoleGateProps {
   onOpenReviews?: () => void;
 }
 
-/** First screen for a fresh visit: asks whether the visitor is a freelancer or a client. */
+/**
+ * First screen for a fresh visit: asks whether the visitor is a freelancer or a client.
+ * The visitor selects a role card with hover, keyboard focus or a click on the card.
+ * The "Continue as ..." button keeps the one-click path into the chosen screen.
+ */
 export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
+  const [hovered, setHovered] = useState<UserRole | null>(null);
+  const [focused, setFocused] = useState<UserRole | null>(null);
+  const [selected, setSelected] = useState<UserRole | null>(null);
+  const active: UserRole | null = hovered ?? focused ?? selected;
+
+  function tiltCard(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      return;
+    }
+    const card = event.currentTarget;
+    const rect = card.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) {
+      return;
+    }
+    const px = (event.clientX - rect.left) / rect.width - 0.5;
+    const py = (event.clientY - rect.top) / rect.height - 0.5;
+    card.style.setProperty('--tilt-x', `${(-py * 5).toFixed(2)}deg`);
+    card.style.setProperty('--tilt-y', `${(px * 6).toFixed(2)}deg`);
+    card.style.setProperty('--glow-x', `${((px + 0.5) * 100).toFixed(1)}%`);
+    card.style.setProperty('--glow-y', `${((py + 0.5) * 100).toFixed(1)}%`);
+  }
+
+  function resetTilt(event: PointerEvent<HTMLDivElement>) {
+    const card = event.currentTarget;
+    card.style.removeProperty('--tilt-x');
+    card.style.removeProperty('--tilt-y');
+    card.style.removeProperty('--glow-x');
+    card.style.removeProperty('--glow-y');
+  }
+
+  function cardPointerEnter(role: UserRole, event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'touch') {
+      setHovered(role);
+    }
+  }
+
+  function cardPointerLeave(role: UserRole, event: PointerEvent<HTMLDivElement>) {
+    resetTilt(event);
+    setHovered((current) => (current === role ? null : current));
+  }
+
+  function cardFocus(role: UserRole) {
+    setFocused(role);
+  }
+
+  function cardBlur(role: UserRole, event: FocusEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFocused((current) => (current === role ? null : current));
+    }
+  }
+
+  const cardClass = (role: UserRole) => `role-card role-card-${role}${active === role ? ' is-active' : ''}`;
+
   return (
     <main className="role-gate">
       <div className="role-gate-inner">
@@ -15,7 +75,7 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
             <span className="brand-mark" aria-hidden="true">
               ◇
             </span>
-            <span className="wordmark">ScopeSignal</span>
+            <MerciWordmark />
           </span>
           <span className="role-eyebrow">Scope clarification workspace</span>
           <h1>Are you a freelancer or a client?</h1>
@@ -28,11 +88,19 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
         </div>
 
         <div className="role-grid" role="group" aria-label="Choose your role">
-          <button
-            type="button"
-            className="role-card role-card-freelancer"
-            onClick={() => onChoose('freelancer')}
+          <div
+            className={cardClass('freelancer')}
+            onPointerEnter={(event) => cardPointerEnter('freelancer', event)}
+            onPointerLeave={(event) => cardPointerLeave('freelancer', event)}
+            onPointerMove={tiltCard}
+            onFocus={() => cardFocus('freelancer')}
+            onBlur={(event) => cardBlur('freelancer', event)}
+            onClick={() => setSelected('freelancer')}
           >
+            <span className="role-ghost" aria-hidden="true">
+              01
+            </span>
+            <span className="role-sheen" aria-hidden="true" />
             <span className="role-icon" aria-hidden="true">
               <svg viewBox="0 0 32 32" focusable="false">
                 <path
@@ -78,12 +146,31 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
                 Review the client responses before you apply them to the scope.
               </span>
             </span>
-            <span className="role-action">
+            <button
+              type="button"
+              className="role-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onChoose('freelancer');
+              }}
+            >
               Continue as freelancer <span aria-hidden="true">→</span>
-            </span>
-          </button>
+            </button>
+          </div>
 
-          <button type="button" className="role-card role-card-client" onClick={() => onChoose('client')}>
+          <div
+            className={cardClass('client')}
+            onPointerEnter={(event) => cardPointerEnter('client', event)}
+            onPointerLeave={(event) => cardPointerLeave('client', event)}
+            onPointerMove={tiltCard}
+            onFocus={() => cardFocus('client')}
+            onBlur={(event) => cardBlur('client', event)}
+            onClick={() => setSelected('client')}
+          >
+            <span className="role-ghost" aria-hidden="true">
+              02
+            </span>
+            <span className="role-sheen" aria-hidden="true" />
             <span className="role-icon" aria-hidden="true">
               <svg viewBox="0 0 32 32" focusable="false">
                 <path
@@ -128,10 +215,17 @@ export default function RoleGate({ onChoose, onOpenReviews }: RoleGateProps) {
                 Leave optional feedback after the clarification process.
               </span>
             </span>
-            <span className="role-action">
+            <button
+              type="button"
+              className="role-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onChoose('client');
+              }}
+            >
               Continue as client <span aria-hidden="true">→</span>
-            </span>
-          </button>
+            </button>
+          </div>
         </div>
 
         <div className="role-gate-foot">
