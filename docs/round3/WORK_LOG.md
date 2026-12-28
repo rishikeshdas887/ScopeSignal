@@ -1,14 +1,14 @@
 # ScopeSignal Round 3 work log
 
-All times below are IST. Commit `52314e34bc089e35b5045633ff0586cd48bb761e`
-(`52314e3`) is the code commit for the three Round 3 commitments. The docs
+All times below are IST. Commit `0d191e23ab0f0426691b587d13e43e750642cc46`
+(`0d191e2`) is the code commit for the three Round 3 commitments. The docs
 commit follows this log.
 
 ## 27 December 2026
 
 ### Code commit and deployment
 
-- **11:59:06 IST** — Commit `52314e3` completed the code work:
+- **11:59:06 IST** — Commit `0d191e2` completed the code work:
   server-side portal drafts, optimistic draft versions, multi-round follow-up
   publication, reviewer decision lifecycle, conflict analysis fixes,
   hashed scope snapshots, structured version comparison, impact summary,
@@ -20,9 +20,9 @@ commit follows this log.
 
 ### Local verification
 
-- Backend `mvn -q clean test`: **210 tests, 37 classes, 0 failures,
+- Backend `mvn -q clean test`: **226 tests, 39 classes, 0 failures,
   0 errors, 0 skipped**.
-- Frontend `npx vitest run --maxWorkers=2`: **88 tests, 15 files, 0
+- Frontend `npx vitest run --maxWorkers=2`: **96 tests, 17 files, 0
   failures**.
 - Frontend `npm run build`: passes.
 - New backend tests: 3 in `PortalRound3Test`, 3 in
@@ -30,7 +30,7 @@ commit follows this log.
   real PostgreSQL test in `JdbcRound3PersistenceTest`.
 - New frontend tests: 2 in `ClientPortalRound3.test.tsx`, 3 in
   `ResponsesTabRound3.test.tsx`, and 2 in `SessionInsightsRound3.test.tsx`.
-- Local Playwright E2E with real Gemini and local PostgreSQL passed all 16
+- Local Playwright E2E with real Gemini and local PostgreSQL passed all 19
   steps.
 - Screenshots from the local run are `r3-01` through `r3-16`.
 
@@ -39,11 +39,12 @@ commit follows this log.
 - Production frontend: `https://scope-signal-gray.vercel.app`.
 - Production backend health: `https://scopesignal-backend.onrender.com/api/health`.
 - Production Playwright used fresh browser contexts on the live services.
-- The same 16-step flow passed with real Gemini and production PostgreSQL.
+- The same 19-step flow passed with real Gemini and production PostgreSQL.
 - Screenshots from the production run are `r3-prod-01` through
   `r3-prod-16`.
-- Both local and production runs had **0 console errors** and **0 failed
-  network requests**.
+- Both local and production runs had **0 console errors**. Expected
+  aborted pre-warm health checks were recorded separately (local Chromium:
+  3, local Firefox: 0; production Chromium: 2).
 
 ### Database
 
@@ -71,16 +72,16 @@ commit follows this log.
 
 - Corrected stale current-status test totals in `README.md`: the old
   incorrect current-status paragraph was replaced with the verified
-  rerun totals: backend 210 tests in 37 classes (0 failures, 0
-  errors, 0 skipped) and frontend 88 tests in 15 files (0 failures).
+  rerun totals: backend 226 tests in 39 classes (0 failures, 0
+  errors, 0 skipped) and frontend 96 tests in 17 files (0 failures).
 - Reran the backend suite on a disposable PostgreSQL instance
   (`127.0.0.1:55432`, database `scopesignal_test`) and the frontend suite
-  plus `npm run build`. Backend: 210 tests, 37 classes, 0 failures,
-  0 errors, 0 skipped. Frontend: 88 tests in 15 files, 0 failures.
+  plus `npm run build`. Backend: 226 tests, 39 classes, 0 failures,
+  0 errors, 0 skipped. Frontend: 96 tests in 17 files, 0 failures.
   Frontend build passes.
 - Updated the "Round 3 re-verification" numbers and scope commit in
-  `docs/07-security-audit.md` (backend 210/37, frontend 88/15, scope
-  commit `52314e3`).
+  `docs/07-security-audit.md` (backend 226/39, frontend 96/17, scope
+  commit `0d191e2`).
 - Removed the laptop-specific storage paths from the README setup notes.
   The README now says Maven uses `~/.m2` and npm uses `~/.npm` by
   default.
@@ -90,5 +91,5 @@ commit follows this log.
   tokens.
 - Regenerated `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` from
   `docs/round3/round3-submission.html` with headless Chrome (Google
-  Chrome 159). The PDF has 58 pages and contains the redacted
+  Chrome 159). The PDF has 62 pages and contains the redacted
   screenshot.

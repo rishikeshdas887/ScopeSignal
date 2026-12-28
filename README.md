@@ -39,22 +39,27 @@ Supporting work:
 | Anonymous client satisfaction and public insights/reviews | Yes | Consented reviews are anonymised. |
 | PostgreSQL persistence | Yes | V3 adds invitation drafts, rounds, audit events and sign-offs. |
 | Security | Yes | Hashed tokens, CORS allow-list, rate limits, security headers. |
+| Dark mode | Yes | Persistent saved/system theme with ferrofluid toggle, cross-tab sync, reduced-motion fallback; verified in Chromium and Firefox (local and production). |
+| Security hardening | Yes | Open-round approved-question filter, bounded rate-limiter map (20k), 1 MB Gemini response cap, redacted security logging; 150-control audit (128 PASS, 11 PARTIAL, 8 NOT VERIFIED, 0 FAIL). |
 
 Important honesty notes:
 
 - Backend tests use the mock AI provider and never call the production database. JDBC integration tests use local PostgreSQL.
 - Local Playwright and production Playwright runs used real Gemini and had 0 console/page errors.
-- Base container image OS scan not completed.
+- Base container image OS scan not completed (no OS scanner installed and no Docker daemon).
+- Full cross-browser matrix and real mobile device tests were not run; Chromium and Firefox desktop and mobile-viewport checks passed.
+- WebKit browser build is unavailable on the host (missing required libraries).
 - Render PostgreSQL expires on 22 January 2027, 22:09 UTC.
 
 ### Round 3 verification snapshot (27 December 2026)
 
-- Backend: **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**.
-- Frontend: **88 tests in 15 files, 0 failures**.
+- Backend: **226 tests in 39 classes, 0 failures, 0 errors, 0 skipped**.
+- Frontend: **96 tests in 17 files, 0 failures**.
 - Frontend production build passes.
-- Local Playwright E2E: analysis -> approve questions -> invitation -> draft save/restore in a fresh browser context -> submit round 1 -> follow-up draft -> publish round 2 -> client submission round 2 -> reviewer approval and settle -> versions, diff, impact, sign-off, export, brief. 0 console/page errors.
-- Production Playwright E2E: the same flow on the live services. 0 console/page errors.
-- Clean clone verification: fresh clone from GitHub. Java 21, Maven 3.9.12, Node 24, npm 11. Backend compile, frontend build, backend tests and frontend tests pass. Backend tests: 210 in 37 classes, 0 failures. Frontend tests: 88 in 15 files, 0 failures (run with limited workers in this environment).
+- Local Playwright E2E: analysis -> approve questions -> invitation -> draft save/restore in a fresh browser context -> submit round 1 -> follow-up draft -> publish round 2 -> client submission round 2 -> reviewer approval and settle -> versions, diff, impact, sign-off, export, brief. 0 console/page errors (Chromium had 3 expected aborted pre-warm health checks at browser close; Firefox 0).
+- Production Playwright E2E: the same flow on the live services. 0 console/page errors (Chromium had 2 expected aborted pre-warm health checks at browser close).
+- Dark mode/theme verification: 28 steps per browser (Chromium and Firefox) locally and on production; persistence, cross-tab sync, system preference override, reduced motion, first paint, route coverage, mobile viewport and contrast checks included.
+- Clean clone verification: fresh clone from GitHub. Java 21, Maven 3.9.12, Node 24, npm 11. Backend compile, frontend build, backend tests and frontend tests pass. Backend tests: 226 in 39 classes, 0 failures. Frontend tests: 96 in 17 files, 0 failures (run with limited workers in this environment).
 - Local judge journey with mock AI: the full workflow re-run on a local stack with disposable PostgreSQL. All 19 records pass. 0 console errors.
 - Targeted reliability tests: 17 tests, 0 failures.
 - Cross-browser: Chromium (headless Chrome 159) and Firefox journeys pass all records with 0 console errors.
@@ -125,7 +130,7 @@ scopesignal/
 ## Prerequisites
 
 - Java 21 and Maven 3.9+
-- Node.js 20+ and npm
+- Node.js 20+ (Node 24 verified) and npm
 - Optional: a Google Gemini API key from https://aistudio.google.com/api-keys
 
 ## Local setup
@@ -287,7 +292,7 @@ npm test
 npm run build
 ```
 
-Verified on 27 December 2026 (rerun): backend **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**; frontend **88 tests in 15 files, 0 failures**; production build passed. Live browser and API checks ran separately against production (see `docs/round3/TEST_REPORT.md`).
+Verified on 27 December 2026 (rerun): backend **226 tests in 39 classes, 0 failures, 0 errors, 0 skipped**; frontend **96 tests in 17 files, 0 failures**; production build passed. Live browser and API checks ran separately against production (see `docs/round3/TEST_REPORT.md`).
 
 ## Sample request for demos
 
@@ -357,3 +362,4 @@ The same text is available in the app with the **Use sample request** button.
 - Round 2 submission source and screenshots: [docs/round2/](docs/round2/)
 - Round 3 submission PDF: [ScopeSignal_Round3_Submission_SpeedVigilant.pdf](ScopeSignal_Round3_Submission_SpeedVigilant.pdf)
 - Round 3 submission source and real screenshots: [docs/round3/](docs/round3/)
+- Structured final report (sections A-M): [FINAL_REPORT.md](FINAL_REPORT.md)

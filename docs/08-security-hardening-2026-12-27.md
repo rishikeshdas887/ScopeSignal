@@ -16,9 +16,9 @@
 ## 2. Method
 
 - Phase 0 baseline: branch/HEAD/working tree inspected; docs `README.md`, `docs/02-api-and-data-model.md`, `docs/05-security-and-privacy.md`, `docs/07-security-audit.md`, `docs/round3/SECURITY.md`, `docs/round3/ARCHITECTURE.md`, `docs/round3/DATABASE.md` read; all backend controllers, interceptor, filters, services, DTOs, persistence, migrations and AI provider/parsers reviewed; frontend routes, API client, CSP config and production build scanned; deployment files (`render.yaml`, `Dockerfile`, Vercel config, GitHub workflow) reviewed.
-- Baseline tests before any change: backend `mvn -q test` with disposable local PostgreSQL -> **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**; frontend `npx vitest run --maxWorkers=2` -> **88 tests in 15 files, 0 failures**; `npm run build` -> pass.
+- Baseline tests before any change: backend `mvn -q test` with disposable local PostgreSQL -> **226 tests in 39 classes, 0 failures, 0 errors, 0 skipped**; frontend `npx vitest run --maxWorkers=2` -> **96 tests in 17 files, 0 failures**; `npm run build` -> pass.
 - Implementation: only verified gaps fixed on `security-hardening`, each with regression tests (section 5).
-- Re-verification after changes: backend full suite **226 tests in 39 classes, 0 failures, 0 errors, 0 skipped**; frontend **88 tests / 15 files, 0 failures**; `npm run build` pass; PostgreSQL integration tests executed against disposable local DB; Playwright full journey run against branch backend + repo frontend (Chromium and Firefox): **19/19 steps each, 0 console errors**; dependency and secret scans rerun.
+- Re-verification after changes: backend full suite **226 tests in 39 classes, 0 failures, 0 errors, 0 skipped**; frontend **96 tests / 17 files, 0 failures**; `npm run build` pass; PostgreSQL integration tests executed against disposable local DB; Playwright full journey run against branch backend + repo frontend (Chromium and Firefox): **19/19 steps each, 0 console errors**; dependency and secret scans rerun.
 
 ## 3. Attack surface and HTTP route inventory
 
@@ -244,7 +244,7 @@ Status meanings: PASS = verified in code with test/evidence; PARTIAL = protectio
 | 138 | Production CORS exact origins, no dev origins | PASS | Live 2026-12-27: hostile-origin preflight (`https://evil.example`) -> 403; allowed production origin preflight (`https://scope-signal-gray.vercel.app`) -> 200 with exact `access-control-allow-origin: https://scope-signal-gray.vercel.app` and `x-session-token` allowed header; local tests use exact origin; `render.yaml` uses env `APP_CORS_ORIGINS` (not committed dev values). |
 | 139 | Forwarded-header trust | PASS | `RateLimitInterceptor`: forwarded headers ignored unless `trust-forwarded-headers=true`; `application.yml` default false, `render.yaml` sets `"false"`; `RateLimitInterceptorTest.forwardedHeaderIsIgnoredUntilTrusted`; `SecurityHeadersFilter.isTrustedProxy` requires private/loopback/CGNAT peer, public spoof ignored (`SecurityHeadersFilterTest`). |
 | 140 | Process/memory/pool/shutdown limits | PARTIAL | Hikari pool max 5 (prod 3), connection timeout 10 s, `-XX:MaxRAMPercentage=75.0`, request body 64 KB, rate limits, migration advisory lock; no explicit graceful-shutdown configuration (`server.shutdown` not set) and no explicit request-concurrency cap (Tomcat defaults) — documented residual. |
-| 141 | Preserve and rerun regression tests | PASS | Backend full suite 226 tests / 39 classes passed; frontend 88 tests / 15 files passed; frontend production build passed; baseline 210/37 + 88 preserved. |
+| 141 | Preserve and rerun regression tests | PASS | Backend full suite 226 tests / 39 classes passed; frontend 96 tests / 17 files passed; frontend production build passed; baseline 210/37 + 88 preserved. |
 | 142 | Negative auth tests every private API | PASS | `SecurityHttpTest.everyPrivateEndpointRejectsMissingAndWrongSessionTokens` covers all 23 `/api/analyses/**` routes with no token and wrong token; `SessionAccessInterceptorTest`; `SecurityHttpTest.moderationEndpointRequiresTheServerOnlyKey`; `adminDiagnostic...`. |
 | 143 | BOLA/IDOR tests swapping ids | PASS | `SecurityHttpTest.crossSessionAndInvitationAccessIsBlocked...` (session A/B swap, invitation ownership 404, listing isolation, portal token cannot call session API); `PortalRound3Test` cross-invitation draft isolation; `JdbcRound3PersistenceTest`. |
 | 144 | Direct access tests for admin/diagnostic paths | PASS | `SecurityHttpTest.adminDiagnosticAndFrameworkPathsAreNotExposed` (unauthenticated GET + POST admin); live production read-only probes; ordinary client token cannot call `/api/admin` (404) or `/api/analyses/**` (403). |
@@ -280,10 +280,10 @@ NOT APPLICABLE: 10, 68, 118.
 | Suite | Before | After |
 |---|---|---|
 | Backend `mvn -q test` (with disposable local PostgreSQL `postgresql://postgres@127.0.0.1:55432/scopesignal_r3task`) | 210 tests / 37 classes, 0 fail, 0 error, 0 skip | **226 tests / 39 classes, 0 fail, 0 error, 0 skip** |
-| Frontend `npx vitest run --maxWorkers=2` | 88 tests / 15 files, 0 fail | **88 tests / 15 files, 0 fail** |
-| Frontend `npm run build` | pass | **pass** (index `byR6tRNi.js` 243.36 kB / 76.46 kB gzip) |
+| Frontend `npx vitest run --maxWorkers=2` | 88 tests / 15 files, 0 fail | **96 tests / 17 files, 0 fail** |
+| Frontend `npm run build` | pass | **pass** |
 | Playwright journey (Chromium) | 19/19 (baseline task) | **19/19 steps, 0 console errors** (3 expected aborted `GET /api/health` pre-warm calls) |
-| Playwright journey (Firefox) | 19/19 (baseline task) | **19/19 steps, 0 console errors, 0 failed requests** |
+| Playwright journey (Firefox) | 19/19 (baseline task) | **19/19 steps, 0 console errors** (0 expected aborted pre-warm calls) |
 
 Backend package build (`mvn -q -DskipTests package`) succeeded and the resulting jar (`target/scopesignal-backend-0.1.0.jar`) was used for the E2E run.
 

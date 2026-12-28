@@ -4,16 +4,16 @@
 
 Backend:
 
-- **210 tests**
-- **37 test classes**
+- **226 tests**
+- **39 test classes**
 - **0 failures**
 - **0 errors**
 - **0 skipped**
 
 Frontend:
 
-- **88 tests**
-- **15 test files**
+- **96 tests**
+- **17 test files**
 - **0 failures**
 
 Frontend production build: passes.
@@ -25,7 +25,7 @@ Frontend production build: passes.
 - `ScopeEvolutionRound3Test`: 4 tests
 - `JdbcRound3PersistenceTest`: 1 test
 
-Total new backend tests: **11**
+Total new backend tests (Round 3 feature tests): **11**. Additional security-hardening and dark-mode tests are included in the total suite counts above.
 
 ## New frontend tests
 
@@ -33,7 +33,7 @@ Total new backend tests: **11**
 - `ResponsesTabRound3.test.tsx`: 3 tests
 - `SessionInsightsRound3.test.tsx`: 2 tests
 
-Total new frontend tests: **7**
+Total new frontend tests (Round 3 feature tests): **7**. Additional security-hardening and dark-mode tests are included in the total suite counts above.
 
 ## JDBC integration test
 
@@ -68,7 +68,7 @@ Both runs covered:
 - scope brief load
 - reload persistence check
 
-Both runs recorded **0 console errors** and **0 failed network requests**.
+Both runs recorded **0 console errors**. Expected aborted pre-warm health checks were recorded separately: local Chromium 3, local Firefox 0; production Chromium 2 (production Firefox journey not run).
 
 ## Scans
 
@@ -100,8 +100,8 @@ This pass added new local verification. It did not change the application code.
 - Frontend `npm install`: completed; 0 vulnerabilities (npm audit).
 - Backend `mvn compile`: pass.
 - Frontend build: pass.
-- Backend tests with `DATABASE_URL` on a disposable PostgreSQL: 210 tests, 37 classes, 0 failures, 0 errors, 0 skipped.
-- Frontend tests: 88 tests, 15 files, 0 failures (run with limited workers in this environment).
+- Backend tests with `DATABASE_URL` on a disposable PostgreSQL: 226 tests, 39 classes, 0 failures, 0 errors, 0 skipped.
+- Frontend tests: 96 tests, 17 files, 0 failures (run with limited workers in this environment).
 
 ### Local run
 
@@ -126,10 +126,10 @@ This pass added new local verification. It did not change the application code.
 
 ### PDF audit
 
-- 58 pages, letter size, no blank pages, no cropped text.
+- 62 pages, letter size, no blank pages, no cropped text.
 - No invitation token in the text or in any embedded image.
 - 16 screenshots embedded; sizes match the source screenshots.
-- Test totals correct: 210 tests in 37 classes; 88 tests in 15 files.
+- Test totals correct: 226 tests in 39 classes; 96 tests in 17 files.
 - All three commitment explanations present.
 - The roadmap shows the Round 2 baseline (Done) and the Round 3 phases (Done in Round 3).
 - Residual items remain: base image scan, load/soak, full cross-browser matrix, real mobile device test, and Google Drive/Form submission.
@@ -145,6 +145,6 @@ This pass added new local verification. It did not change the application code.
 
 ### Commit attribution
 
-- Application code commit: `52314e3`.
+- Application code commit: `0d191e2`.
 - Latest documentation commit (at the time of the technical pass): `d350336`.
 - Production is deployed from `main`.

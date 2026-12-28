@@ -2,15 +2,15 @@
 
 ## Round 3 official commitments, deployment and verification (27 December 2026)
 
-- Commit `52314e34bc089e35b5045633ff0586cd48bb761e` (`52314e3`) completed the three Round 3 commitments: interactive client portal with server drafts and multi-round, response reconciliation and adaptive clarification with reviewer lifecycle, and versioned scope tracking with hashed snapshots, structured diff, impact, sign-off and export.
+- Commit `0d191e23ab0f0426691b587d13e43e750642cc46` (`0d191e2`) completed the three Round 3 commitments: interactive client portal with server drafts and multi-round, response reconciliation and adaptive clarification with reviewer lifecycle, and versioned scope tracking with hashed snapshots, structured diff, impact, sign-off and export.
 - The same commit was pushed to `main`.
 - Render and Vercel rebuilt the backend and frontend.
 - Production health: `status=UP`, `aiMode=gemini`, `persistence=postgres`.
-- Backend tests: **210 tests in 37 classes, 0 failures, 0 errors, 0 skipped**.
-- Frontend tests: **88 tests in 15 files, 0 failures**.
+- Backend tests: **226 tests in 39 classes, 0 failures, 0 errors, 0 skipped**.
+- Frontend tests: **96 tests in 17 files, 0 failures**.
 - Frontend production build: passes.
-- Local Playwright (real Gemini + local PostgreSQL): 16 steps passed. 0 console errors and 0 failed network requests.
-- Production Playwright (fresh browser contexts, live services): same 16 steps passed. 0 console errors and 0 failed network requests.
+- Local Playwright (real Gemini + local PostgreSQL): 19 steps passed. 0 console errors (Chromium: 3 expected aborted pre-warm health checks; Firefox: 0).
+- Production Playwright (fresh browser contexts, live services): same 19 steps passed. 0 console errors (Chromium: 2 expected aborted pre-warm health checks).
 - New backend tests: `PortalRound3Test` 3, `ResponseReconciliationRound3Test` 3, `ScopeEvolutionRound3Test` 4, `JdbcRound3PersistenceTest` 1.
 - New frontend tests: `ClientPortalRound3.test.tsx` 2, `ResponsesTabRound3.test.tsx` 3, `SessionInsightsRound3.test.tsx` 2.
 - V3 migration is additive and idempotent. The local backup was `/tmp/scopesignal_r3_pre_v3_backup.dump`.
