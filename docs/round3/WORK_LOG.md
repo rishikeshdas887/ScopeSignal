@@ -206,7 +206,8 @@ Database:
     desktop/mobility, known limitations, judge runbook, clean-clone notes,
     dev tools and AI disclosure, commit hashes).
   - Regenerated `ScopeSignal_Round3_Submission_SpeedVigilant.pdf`
-    (62 pages).
+    (62 pages; later replaced by the 15-page downloaded final PDF,
+    see "PDF replacement" below).
   - Fixed stale test totals, step counts and aborted pre-warm health notes
     in `README.md`, `docs/PROGRESS.md`, `docs/07-security-audit.md`,
     `docs/08-security-hardening-2026-12-27.md`, `docs/round3/TEST_REPORT.md`,
@@ -226,14 +227,52 @@ Database:
     actual test.
   - Added a "Bad-input and duplicate notes (verified by tests)" block.
 
+## PDF replacement (root PDF is now 15 pages)
+
+- The root PDF `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` was
+  replaced. The previous version had 62 pages (letter size) and was
+  regenerated from `docs/round3/round3-submission.html` with
+  headless Chrome (Google Chrome 159) on 28 December 2026 (commit
+  `e12db8e`).
+- The replacement is the downloaded 15-page final judge-facing PDF
+  (15 pages, A4).
+- `docs/round3/round3-submission.html` is unchanged and remains the
+  expanded supporting document. No application code or production
+  data was changed.
+
+Verification of the replacement:
+
+- `pdfinfo`: 15 pages, A4 (595.3 x 841.9 pt).
+- All 15 pages rendered with `pdftoppm` (headless poppler) without
+  errors; a page image was produced for each page and each page has
+  extractable text.
+- No `file://` paths in the PDF.
+- Link check: 33 link annotations with 27 unique targets; each
+  target returned HTTP 200 (the backend health link needed about 13
+  seconds to answer).
+- Screenshot provenance: the PDF links to the 16 files
+  `docs/round3/screenshots/r3-prod-01-analysis.png` through
+  `docs/round3/screenshots/r3-prod-16-brief.png`. It also embeds 5
+  images (on pages 3, 6, 7, 8 and 9).
+- Linked repo files: `docs/round2/round2-submission.html`,
+  `docs/round3/ARCHITECTURE.md`, `docs/round3/CHECKLIST.md`,
+  `docs/round3/DATABASE.md`, `docs/round3/ROADMAP.md`,
+  `docs/round3/SECURITY.md`, `docs/round3/TEST_REPORT.md` and
+  `docs/round3/WORK_LOG.md`.
+- Links also present: live product, source repository and backend
+  health.
+- Test suites were not rerun (documentation/PDF-only change).
+
 ## PDF status
 
 - Path: `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` (repository root).
-- The current PDF has 62 pages (verified). It is not 15 pages.
+- The current PDF has 15 pages (A4). It is not the 62-page version.
 - The PDF is tracked in the repository. It is not attached as a GitHub
   release asset or uploaded to Google Drive/Form.
-- It was regenerated from `docs/round3/round3-submission.html` with
-  headless Chrome (Google Chrome 159) on 28 December 2026.
+- The current PDF was replaced by the downloaded 15-page final
+  judge-facing PDF (see "PDF replacement" above). The previous 62-page
+  version was regenerated from `docs/round3/round3-submission.html`
+  with headless Chrome (Google Chrome 159) on 28 December 2026.
 
 ## Timestamps
 

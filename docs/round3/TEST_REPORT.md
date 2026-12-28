@@ -126,9 +126,9 @@ This pass added new local verification. It did not change the application code.
 
 ### PDF audit
 
-- 62 pages, letter size, no blank pages, no cropped text.
-- No invitation token in the text or in any embedded image.
-- 16 screenshots embedded; sizes match the source screenshots.
+- 15 pages, A4 size; each page has extractable text (no blank page found).
+- The invitation screenshot was redacted to remove the one-time invitation token.
+- 16 screenshots linked (files `docs/round3/screenshots/r3-prod-01-analysis.png` through `docs/round3/screenshots/r3-prod-16-brief.png`); sizes match the source screenshots.
 - Test totals correct: 226 tests in 39 classes; 96 tests in 17 files.
 - All three commitment explanations present.
 - The roadmap shows the Round 2 baseline (Done) and the Round 3 phases (Done in Round 3).

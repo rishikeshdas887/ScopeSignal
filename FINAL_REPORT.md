@@ -146,7 +146,9 @@ Commands and results:
 ## J. PDF
 
 - Path: `scopesignal/ScopeSignal_Round3_Submission_SpeedVigilant.pdf`.
-- The current PDF in the repository has 62 pages (not 15). It was regenerated from `scopesignal/docs/round3/round3-submission.html` with headless Chrome on 28 December 2026.
+- The current PDF in the repository has 15 pages (A4). It was replaced by the downloaded 15-page final judge-facing PDF.
+- The previous version had 62 pages (letter size) and was regenerated from `scopesignal/docs/round3/round3-submission.html` with headless Chrome on 28 December 2026.
+- `scopesignal/docs/round3/round3-submission.html` remains the expanded supporting document.
 
 ## K. Git status
 
