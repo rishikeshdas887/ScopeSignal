@@ -1,95 +1,263 @@
 # ScopeSignal Round 3 work log
 
-All times below are IST. Commit `0d191e23ab0f0426691b587d13e43e750642cc46`
-(`0d191e2`) is the code commit for the three Round 3 commitments. The docs
-commit follows this log.
+All times below are IST. The commit list is taken from `git log main`.
+The history covered ends at commit
+`0c98a4b047800a5427c1ce79e52696e7a0e4d416` (the reliability-report
+correction). This file was rewritten afterwards in a later documentation
+commit.
 
-## 27 December 2026
+## Commit history
 
-### Code commit and deployment
+| Date | Time (IST) | Commit | Subject |
+|---|---|---|---|
+| 2026-12-20 | 14:25:40 | `3cb73ab` | Initial commit: ScopeSignal Phase 2 production-hardened app |
+| 2026-12-20 | 20:19:50 | `951b9e9` | Add production deployment files and premium frontend design pass |
+| 2026-12-20 | 21:01:01 | `11ef14d` | Add zero-cost Render and Cloudflare deployment configuration |
+| 2026-12-23 | 22:09:34 | `20d9c0d` | Add ScopeSignal client portal, PostgreSQL persistence, and security hardening |
+| 2026-12-23 | 22:12:04 | `16c0696` | Harden rate-limit path normalization and session write atomicity |
+| 2026-12-24 | 03:43:26 | `47ebf0a` | Complete persistence reliability, proxy-trust hardening and follow-up drafts |
+| 2026-12-24 | 09:08:36 | `2f4fb03` | Fix public client reviews and make the review page one click away |
+| 2026-12-24 | 10:20:09 | `0664598` | Add Round 2 documentation, deployment details, security audit and final PDF |
+| 2026-12-24 | 10:38:27 | `a3c853b` | Split frontend bundle with lazy-loaded routes for faster initial load |
+| 2026-12-24 | 22:30:02 | `5c5e250` | Add GitHub Actions keep-alive workflow for Render backend |
+| 2026-12-24 | 22:40:30 | `fcf9db3` | Shorten keep-alive interval to every 5 minutes |
+| 2026-12-24 | 23:10:20 | `8e1d765` | Document the backend keep-alive workflow |
+| 2026-12-27 | 02:08:56 | `5115cee` | Add Round 3 client portal, AI reconciliation and versioned scope tracking |
+| 2026-12-27 | 02:27:18 | `f42fa5e` | Document Round 3 verification and add submission report |
+| 2026-12-27 | 11:59:06 | `52314e3` | Complete Round 3 portal drafts, adaptive reconciliation and evolution ledger |
+| 2026-12-27 | 12:32:34 | `1c54b4d` | Document Round 3 architecture, database, security, tests, work log, roadmap and submission |
+| 2026-12-27 | 12:36:04 | `0085553` | Add Round 3 acceptance checklist and regenerate submission |
+| 2026-12-27 | 14:50:03 | `e08f5e1` | Fix stale test totals, remove laptop paths from README, redact invitation token from submission screenshot, regenerate PDF |
+| 2026-12-27 | 15:01:58 | `d350336` | Do not quote removed stale test totals in work log |
+| 2026-12-27 | 17:39:51 | `b13fd49` | Record technical-only verification pass in README and test report |
+| 2026-12-27 | 17:41:23 | `b696cbf` | Clarify documentation commit attribution in test report |
+| 2026-12-27 | 18:02:05 | `005cc6a` | Correct frontend npm install note in test report |
+| 2026-12-27 | 18:03:02 | `ce02a5d` | Simplify commit attribution in test report |
+| 2026-12-28 | 00:35:43 | `a14c750` | Add Merci logo motion and role-card selection motion |
+| 2026-12-28 | 01:23:56 | `4c50ccf` | Harden portal question visibility, rate limiter bounds, AI response size and security logging |
+| 2026-12-28 | 01:30:45 | `e395647` | Document 150-control security hardening audit report |
+| 2026-12-28 | 02:51:27 | `0d191e2` | Add persistent dark mode with ferrofluid toggle |
+| 2026-12-28 | 07:53:00 | `e12db8e` | Update submission docs, add final report and regenerate PDF |
+| 2026-12-28 | 09:58:39 | `0c98a4b` | Correct reliability matrix bad-input and duplicate entries in final report |
 
-- **11:59:06 IST** — Commit `0d191e2` completed the code work:
-  server-side portal drafts, optimistic draft versions, multi-round follow-up
-  publication, reviewer decision lifecycle, conflict analysis fixes,
-  hashed scope snapshots, structured version comparison, impact summary,
-  sign-offs and impact report export.
-- The same commit was pushed to `main`.
-- Render and Vercel rebuilt the backend and frontend.
-- Production health returned `UP`, `aiMode=gemini`, `persistence=postgres`.
-- The production frontend bundle contains the new portal and ledger strings.
+## Round 3 commitments
 
-### Local verification
+The three official Round 3 commitments are listed in `README.md`
+("Round 3 official commitments") and verified in `FINAL_REPORT.md`
+section C.
 
-- Backend `mvn -q clean test`: **226 tests, 39 classes, 0 failures,
-  0 errors, 0 skipped**.
-- Frontend `npx vitest run --maxWorkers=2`: **96 tests, 17 files, 0
-  failures**.
-- Frontend `npm run build`: passes.
-- New backend tests: 3 in `PortalRound3Test`, 3 in
+### Commitment 1: Interactive client response portal
+
+Implementation:
+
+- One-time hashed invitation token; invitation expiry and revoke; no client account.
+- Only approved questions are shared in an open client portal round (security hardening).
+- Duplicate client submission is processed only once.
+- Server-side drafts with optimistic version; a stale save is rejected with `409 DRAFT_CONFLICT`; the draft is restored in a new browser context.
+- Multi-round follow-up publication; each round has its own submission.
+
+Evidence (tests):
+
+- Backend: `InvitationPortalTest`, `PortalRound3Test`.
+- Frontend: `ClientPortalRound3.test.tsx`, `ShareTab.test.tsx`, `ClientPortalPage` flows.
+
+### Commitment 2: Response reconciliation and adaptive clarification
+
+Implementation:
+
+- Deterministic answer states (Fully Answered, Partially Answered, Ambiguous, Conflicting, Unanswered) with rule checks; answers that are not clear dates, numbers or yes/no are marked PARTIALLY_ANSWERED.
+- Optional Gemini advisor with strict schema; evidence quotes are checked against the original request; question ids are validated; unsupported enum values and unknown AI output fields are rejected; deterministic fallback when the advisor fails.
+- Unapproved follow-up drafts are hidden from the portal and cannot apply scope changes without review.
+- Reviewer decision lifecycle (`DRAFT`, `APPROVED`, `REJECTED`, `CLARIFICATION_REQUESTED`, `SETTLED`) with required reasons for reject, clarification request and settle; repeated decisions are idempotent.
+
+Evidence (tests):
+
+- Backend: `ResponseReconcilerTest`, `ResponseReconciliationTest`, `ResponseReconciliationRound3Test`, `AiOutputParserTest`, `AiReconciliationParserTest`, `AmbiguityDetectorTest`, `MissingDecisionAnalyzerTest`, `EvidenceValidatorTest`.
+- Frontend: `ResponsesTab.test.tsx`, `ResponsesTabRound3.test.tsx`.
+
+### Commitment 3: Scope evolution ledger and impact comparison
+
+Implementation:
+
+- Immutable scope version snapshots with SHA-256 snapshot hashes; tamper detection.
+- Structured version diff (added/removed/modified, origin, source id, affected deliverables); no invented budget or schedule impacts.
+- Impact summary; append-only sign-offs (decision, reviewer, reason, source evidence); repeated sign-offs are idempotent.
+- Markdown impact export.
+
+Evidence (tests):
+
+- Backend: `ScopeVersionTest`, `ScopeEvolutionRound3Test`, `RequirementServiceTest`.
+- Frontend: `SessionInsightsRound3.test.tsx`, `PortalInsights.test.tsx`.
+
+## Security hardening commit 4c50ccf
+
+- Time: 28 December 2026, 01:23:56 IST.
+- Subject: "Harden portal question visibility, rate limiter bounds, AI response size and security logging".
+- Exact changes (backend):
+
+  - `GeminiAiProvider.java`: added `MAX_RESPONSE_BYTES = 1_000_000`; provider responses larger than 1 MB are rejected without being buffered (new `readBounded`); an oversized response results in `AiInvalidOutputException`; the wrapper-tag matching regex was hardened to allow whitespace inside `</tag>`.
+  - `ClientPortalService.java`: client portal questions for a round are filtered with `approvedOnly = (round status is OPEN)`; unapproved questions are hidden from open client portal rounds; already-submitted rounds keep their question history.
+  - `FeedbackService.java`: denied moderation access logs a warning; the supplied key and feedback id are not logged.
+  - `RateLimiter.java`: added `MAX_BUCKETS = 20_000`; when the tracked-key map reaches the cap, the oldest tenth of buckets is evicted.
+  - `RateLimitInterceptor.java`: on rate-limit rejection, logs a warning with only the bucket type (analysis, client, portal, moderation, session; or `api`).
+  - `SessionAccessInterceptor.java`: on unknown/expired/malformed session id and on missing/invalid session token, logs a warning; the id, path and token are not logged.
+- Tests added in the same commit: `GeminiAiProviderTest`, `GeminiWrapperEscapeTest`, `PortalRound3Test`, `RateLimiterTest`, `RateLimitInterceptorTest`, `SecurityHttpTest`, `SecurityLoggingTest`.
+
+## Dark mode commit 0d191e2
+
+- Time: 28 December 2026, 02:51:27 IST.
+- Subject: "Add persistent dark mode with ferrofluid toggle".
+- Exact changes (frontend):
+
+  - `frontend/index.html`: added `color-scheme` meta, `theme-color` meta and a `<script src="/theme-init.js">` tag.
+  - `frontend/public/theme-init.js` (new): applies the saved theme (storage key `scopesignal-theme`) or the system `prefers-color-scheme` before the first paint, so a reload does not flash the light background.
+  - `frontend/src/main.tsx`: calls `initTheme()` and imports `theme-toggle.css` and `dark.css`.
+  - `frontend/src/theme/themeStore.ts` (new): saved choice, system preference, cross-tab sync via the `storage` event, storage errors handled; a saved choice wins over the system setting.
+  - `frontend/src/theme/ThemeToggle.tsx` (new): ferrofluid flood canvas toggle; keyboard accessible; reduced-motion instant switch.
+  - `frontend/src/styles/dark.css` (new) and `frontend/src/styles/theme-toggle.css` (new); `frontend/src/styles/tokens.css`: added `--border` and `--teal` aliases.
+  - `frontend/src/components/TopBar.tsx`: `ThemeToggle` added in the minimal (client portal) header and in the normal header.
+  - `frontend/src/pages/RoleGate.tsx`: theme toggle added in a toolbar.
+  - `frontend/vercel.json`: the SPA rewrite now excludes `theme-init.js`, so it is served instead of rewritten.
+- Tests: `frontend/src/theme/themeStore.test.ts`, `frontend/src/theme/ThemeToggle.test.tsx`.
+
+## Testing, local and production E2E and clean-clone verification
+
+Automated totals (verified by reruns):
+
+- Backend: **226 tests, 39 classes, 0 failures, 0 errors, 0 skipped**.
+- Frontend: **96 tests, 17 files, 0 failures**.
+- Frontend production build: passes.
+- New backend tests for the Round 3 features: 3 in `PortalRound3Test`, 3 in
   `ResponseReconciliationRound3Test`, 4 in `ScopeEvolutionRound3Test`, and 1
-  real PostgreSQL test in `JdbcRound3PersistenceTest`.
+  real PostgreSQL test in `JdbcRound3PersistenceTest` (total 11).
 - New frontend tests: 2 in `ClientPortalRound3.test.tsx`, 3 in
-  `ResponsesTabRound3.test.tsx`, and 2 in `SessionInsightsRound3.test.tsx`.
-- Local Playwright E2E with real Gemini and local PostgreSQL passed all 19
-  steps.
-- Screenshots from the local run are `r3-01` through `r3-16`.
+  `ResponsesTabRound3.test.tsx`, 2 in `SessionInsightsRound3.test.tsx`
+  (total 7).
+- Targeted reliability tests: **17 tests, 0 failures**.
+- Local judge journey (mock AI): all 19 records pass, 0 console errors.
+- Cross-browser judge journey (mock AI): Chromium (headless Chrome 159) and
+  Firefox: all 19 records pass, 0 console errors. WebKit was not run (the
+  WebKit build downloaded, but the host is missing required libraries).
 
-### Production E2E
+Local Playwright E2E (real Gemini, local PostgreSQL, fresh browser contexts):
 
-- Production frontend: `https://scope-signal-gray.vercel.app`.
-- Production backend health: `https://scopesignal-backend.onrender.com/api/health`.
-- Production Playwright used fresh browser contexts on the live services.
-- The same 19-step flow passed with real Gemini and production PostgreSQL.
-- Screenshots from the production run are `r3-prod-01` through
-  `r3-prod-16`.
-- Both local and production runs had **0 console errors**. Expected
-  aborted pre-warm health checks were recorded separately (local Chromium:
-  3, local Firefox: 0; production Chromium: 2).
+- 19 steps, 0 console errors in Chromium and Firefox.
+- Expected aborted pre-warm health checks at browser close: local Chromium 3,
+  local Firefox 0.
 
-### Database
+Production Playwright E2E (real Gemini, production services, Chromium):
+
+- 19 steps, 0 console errors.
+- 2 expected aborted pre-warm health checks.
+
+Dark mode/theme verification:
+
+- 28 steps per browser (Chromium and Firefox), locally and on production.
+
+Production smoke:
+
+- Frontend `https://scope-signal-gray.vercel.app`: HTTP 200 on `/`,
+  `/client/test-token`, `/insights` and `/reviews`.
+- Backend health `https://scopesignal-backend.onrender.com/api/health`:
+  HTTP 200 with `aiMode=gemini` and `persistence=postgres`.
+
+Scans:
+
+- OSV querybatch over 55 backend runtime Maven packages: 0 advisories.
+- npm audit: 0 vulnerabilities.
+- Secret scan of tracked files, dist bundle and source: no API keys,
+  database passwords or private keys.
+
+Clean-clone verification:
+
+- Fresh clone from GitHub. The clone had no `.env` and no database files.
+- Prerequisites: Java 21, Maven 3.9.12, Node 24, npm 11.
+- Frontend `npm install`: pass, 0 vulnerabilities (npm audit).
+- Backend `mvn compile`: pass.
+- Frontend build: pass.
+- Backend tests with `DATABASE_URL` on a disposable PostgreSQL: 226 tests,
+  39 classes, 0 failures, 0 errors, 0 skipped.
+- Frontend tests: 96 tests, 17 files, 0 failures (run with limited workers
+  in this environment).
+- The clean-clone local run (backend with mock AI mode + frontend dev
+  server) was not repeated from the clean clone.
+
+Database:
 
 - Local PostgreSQL is `127.0.0.1:5434`.
 - The V3 migration was applied additively.
-- The backup was
-  `/tmp/scopesignal_r3_pre_v3_backup.dump`.
+- The backup was `/tmp/scopesignal_r3_pre_v3_backup.dump`.
 - A disposable schema test failed because the app user has only `CREATE` on
   `public`; the production-equivalent schema was then created additively in
   `public`.
-- No existing data was lost.
-- The local table counts after integration tests: sessions 86, invitations
-  31, drafts 0, rounds 10, audit 30, signoffs 5.
+- Local table counts after integration tests: sessions 86, invitations 31,
+  drafts 0, rounds 10, audit 30, signoffs 5.
 
-### Documentation
+## Documentation and PDF commit e12db8e
 
-- Created `docs/round3/ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`,
-  `TEST_REPORT.md`, `WORK_LOG.md` and `ROADMAP.md`.
-- Updated `README.md` and `docs/PROGRESS.md`.
-- Regenerated `docs/round3/round3-submission.html` and
-  `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` with real screenshots,
-  test totals, roadmap and judge instructions.
+- Time: 28 December 2026, 07:53:00 IST.
+- Subject: "Update submission docs, add final report and regenerate PDF".
+- Changes:
 
-### Documentation corrections
+  - Added the structured final report (sections A-M) at `FINAL_REPORT.md`.
+  - Rewrote `docs/round3/round3-submission.html` with the required sections
+    (final links, feature list, workflow, judge access, three commitments,
+    baseline vs Round 3, architecture, security, dark mode, reliability,
+    desktop/mobility, known limitations, judge runbook, clean-clone notes,
+    dev tools and AI disclosure, commit hashes).
+  - Regenerated `ScopeSignal_Round3_Submission_SpeedVigilant.pdf`
+    (62 pages).
+  - Fixed stale test totals, step counts and aborted pre-warm health notes
+    in `README.md`, `docs/PROGRESS.md`, `docs/07-security-audit.md`,
+    `docs/08-security-hardening-2026-12-27.md`, `docs/round3/TEST_REPORT.md`,
+    `docs/round3/WORK_LOG.md` and `docs/round3/round3-submission.html`.
+  - Verification: `git diff --check` clean; secret pattern scan clean;
+    frontend build and tests pass (96 tests, 17 files, 0 failures).
 
-- Corrected stale current-status test totals in `README.md`: the old
-  incorrect current-status paragraph was replaced with the verified
-  rerun totals: backend 226 tests in 39 classes (0 failures, 0
-  errors, 0 skipped) and frontend 96 tests in 17 files (0 failures).
-- Reran the backend suite on a disposable PostgreSQL instance
-  (`127.0.0.1:55432`, database `scopesignal_test`) and the frontend suite
-  plus `npm run build`. Backend: 226 tests, 39 classes, 0 failures,
-  0 errors, 0 skipped. Frontend: 96 tests in 17 files, 0 failures.
-  Frontend build passes.
-- Updated the "Round 3 re-verification" numbers and scope commit in
-  `docs/07-security-audit.md` (backend 226/39, frontend 96/17, scope
-  commit `0d191e2`).
-- Removed the laptop-specific storage paths from the README setup notes.
-  The README now says Maven uses `~/.m2` and npm uses `~/.npm` by
-  default.
-- Redacted the one-time invitation link (token) from
-  `docs/round3/screenshots/r3-prod-02-invitation.png` in the submission
-  package, because submission screenshots must not expose invitation
-  tokens.
-- Regenerated `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` from
-  `docs/round3/round3-submission.html` with headless Chrome (Google
-  Chrome 159). The PDF has 62 pages and contains the redacted
-  screenshot.
+## Reliability-report correction commit 0c98a4b
+
+- Time: 28 December 2026, 09:58:39 IST.
+- Subject: "Correct reliability matrix bad-input and duplicate entries in
+  final report".
+- Changes to `FINAL_REPORT.md` section F:
+  - Corrected the "Bad inputs" row: it wrongly claimed that every bad
+    input is rejected with 400 `VALIDATION_FAILED`.
+  - Rewrote the "Repeated actions" row to attribute each behavior to its
+    actual test.
+  - Added a "Bad-input and duplicate notes (verified by tests)" block.
+
+## PDF status
+
+- Path: `ScopeSignal_Round3_Submission_SpeedVigilant.pdf` (repository root).
+- The current PDF has 62 pages (verified). It is not 15 pages.
+- The PDF is tracked in the repository. It is not attached as a GitHub
+  release asset or uploaded to Google Drive/Form.
+- It was regenerated from `docs/round3/round3-submission.html` with
+  headless Chrome (Google Chrome 159) on 28 December 2026.
+
+## Timestamps
+
+- Commit timestamps are in the commit history table above (all IST).
+- Exact deployment (Render backend, Vercel frontend) timestamps are not
+  recorded in the repository. Deployments are tied to pushes to `main`.
+- `FINAL_REPORT.md` records that the production deployment was redeployed
+  from `main` at commit `0d191e2` (dark mode).
+
+## Remaining limitations and tests not performed
+
+- WebKit browser run: not done (host missing required libraries).
+- Real mobile device test: not done.
+- Load, soak or multi-instance behaviour: not tested.
+- Base container image OS scan: not completed (no Docker daemon/scanner).
+- 8 security audit items NOT VERIFIED (production DB/hosting settings,
+  backup, Docker base image).
+- Full manual matrix for bad inputs, empty states, refreshes and duplicate
+  actions: not run.
+- Clean-clone local run (backend with mock AI mode + frontend dev server)
+  not repeated from the clean clone.
+- Production Firefox journey not run (the production E2E was Chromium
+  only).
+- The free PostgreSQL expires on 22 January 2027, 22:09 UTC.
+- Approve/revoke/publish/export repeated actions are not individually
+  covered by tests.
+- Google Drive/Form submission of the PDF: not done.

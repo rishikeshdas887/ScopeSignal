@@ -58,7 +58,7 @@ Evidence:
 
 ### Commitment 3: Scope Evolution Ledger and Impact Comparison
 Evidence:
-- Backend tests: `ScopeVersionTest`, `ScopeEvolutionRound3Test`, `RequirementServiceTest`, `ScopeVersionService`; hashed immutable snapshots, tamper detection, compare with origin/source/affected deliverables, append-only sign-offs, optimistic lock conflict, restart persistence.
+- Backend tests: `ScopeVersionTest`, `ScopeEvolutionRound3Test`, `RequirementServiceTest`; hashed immutable snapshots, tamper detection, compare with origin/source/affected deliverables, append-only sign-offs, optimistic lock conflict, restart persistence.
 - Frontend tests: `SessionInsightsRound3.test.tsx`, `PortalInsights.test.tsx`, version/compare/impact UI.
 - Local and production Playwright journeys include version comparison, impact, sign-off, impact report download, reload persistence.
 - Markdown export verified in the journey.
@@ -150,8 +150,9 @@ Commands and results:
 
 ## K. Git status
 
-- Local branches: `main` (at `0d191e2`), `round3-final` (at `0d191e2`), `security-hardening` (at `e395647`).
-- Commit chain: `a14c750` (base), `4c50ccf` (security hardening), `e395647` (security audit doc), `0d191e2` (dark mode).
+- Local branches: `main` and `round3-final` at the same final commit (see `docs/round3/WORK_LOG.md`), and `security-hardening` at `e395647`.
+- Commit chain: `a14c750` (base), `4c50ccf` (security hardening), `e395647` (security audit doc), `0d191e2` (dark mode), `e12db8e` (submission docs, final report and PDF), `0c98a4b` (reliability matrix correction).
+- The work log (`docs/round3/WORK_LOG.md`) records the complete commit history and verification.
 - `main` is pushed to origin (matches `origin/main`).
 - Production: Vercel project `scope-signal`; latest deployment Ready; alias `https://scope-signal-gray.vercel.app`.
 

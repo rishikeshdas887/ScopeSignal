@@ -338,7 +338,7 @@ The same text is available in the app with the **Use sample request** button.
     request text.
   - **Claude Code**: not used. **Stitch / CodeRabbit MCP**: not connected and not used.
   - **Deployment and verification (24 Dec 2026)**: Freebuff assisted with the review-page fix, PostgreSQL wiring, live deployment, tests, scans and this documentation, using the existing Vercel and Render free accounts.
-  - **Round 3 implementation and verification (26–27 Dec 2026)**: Freebuff implemented the three official commitments, tests, Playwright checks and documentation; verification used local PostgreSQL, real Gemini, headless Chrome and the existing Vercel/Render free accounts. No paid services were used.
+  - **Round 3 implementation and verification (27–28 December 2026)**: Freebuff implemented the three official commitments, tests, Playwright checks and documentation; verification used local PostgreSQL, real Gemini, headless Chrome and the existing Vercel/Render free accounts. No paid services were used.
 - Libraries: Spring Boot, React, Vite, Vitest, Testing Library and Maven
   dependencies, all under their own open-source licences. No paid, proprietary
   or copied template assets are used.
